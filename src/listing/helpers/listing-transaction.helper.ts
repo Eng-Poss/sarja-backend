@@ -1,0 +1,210 @@
+import { Category, CategoryType, Listing, ListingStatus } from "@prisma/client";
+import { PrismaService } from "src/prisma/prisma.service";
+import { CreateListingDto } from "../dto/create-listing.dto";
+import { UpdateListingDto } from "../dto/update-listing.dto";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class ListingTransactionHelper{
+    constructor(
+        private readonly prisma : PrismaService
+    ){}
+
+
+        public async createListingTransaction( userId:string, dto:CreateListingDto,category:Category,detailType:CategoryType){
+        return this.prisma.$transaction(async(tx) => { 
+        
+            const listing = await tx.listing.create({
+                data:{
+                    userId,
+                    title:dto.title,
+                    description:dto.description,
+                    price:dto.price,
+                    categoryId:dto.categoryId,
+                    listingType:dto.listingType,
+                }
+            });
+            if(detailType === CategoryType.car)
+            {
+                const carDetail = dto.carDetail!;
+            await tx.carDetail.create({
+                    data:{
+                        listingId:listing.id,
+                        ...carDetail,
+                        parts: carDetail.parts?.length ? {create: carDetail.parts}: undefined
+                    }
+                })
+            }
+            if(detailType === CategoryType.real_estate)
+            {
+                const realEstateDetail = dto.realEstateDetail!;
+                await tx.realEstateDetail.create({
+                    data:{
+                        listingId:listing.id,
+                        ...realEstateDetail
+                    }
+                })
+            }
+            return {
+                message: 'Listing created successfully',
+                data:{
+                    listing
+                }
+            }
+            });
+        }
+    
+    
+    public async updateListingTransaction(
+        listing: Listing,
+        dto: UpdateListingDto,
+        category: Category | null,
+        detailType: CategoryType | null,
+    ) {
+        return this.prisma.$transaction(async (tx) => {
+    
+            const updatedListing = await tx.listing.update({
+                where: {
+                    id: listing.id,
+                },
+                data: {
+                    title: dto.title,
+                    description: dto.description,
+                    price: dto.price,
+                    listingType: dto.listingType,
+                    categoryId: category?.id,
+    
+                    // أي تعديل يعيد الإعلان للمراجعة
+                    status: ListingStatus.pending,
+                },
+            });
+    
+            // =========================
+            // Car Detail
+            // =========================
+    
+            if (detailType === CategoryType.car && dto.carDetail) {
+    
+                const { parts, ...carData } = dto.carDetail;
+    
+                await tx.carDetail.update({
+                    where: {
+                        listingId: listing.id,
+                    },
+                    data: carData,
+                });
+    
+                if (parts) {
+    
+                    const car = await tx.carDetail.findUnique({
+                        where: {
+                            listingId: listing.id,
+                        },
+                        select: {
+                            id: true,
+                        },
+                    });
+    
+                    if (car) {
+    
+                        await tx.carPart.deleteMany({
+                            where: {
+                                carDetailId: car.id,
+                            },
+                        });
+    
+                        await tx.carPart.createMany({
+                            data: parts.map(part => ({
+                                carDetailId: car.id,
+                                partName: part.partName,
+                                condition: part.condition,
+                                notes: part.notes,
+                            })),
+                        });
+    
+                    }
+                }
+            }
+    
+            // =========================
+            // Real Estate Detail
+            // =========================
+    
+            if (
+                detailType === CategoryType.real_estate &&
+                dto.realEstateDetail
+            ) {
+    
+                await tx.realEstateDetail.update({
+                    where: {
+                        listingId: listing.id,
+                    },
+                    data: dto.realEstateDetail,
+                });
+            }
+    
+            return {
+                message:"Listing updated successfully and submitted for review",
+                data: {
+                    listing: updatedListing,
+                },
+            };
+        });
+    }
+    async deleteListingTransaction(listing: Listing) {
+
+        return this.prisma.$transaction(async (tx) => {
+    
+            // حذف قطع السيارة
+            const carDetail = await tx.carDetail.findUnique({
+                where: {
+                    listingId: listing.id,
+                },
+                select: {
+                    id: true,
+                },
+            });
+    
+            if (carDetail) {
+    
+                await tx.carPart.deleteMany({
+                    where: {
+                        carDetailId: carDetail.id,
+                    },
+                });
+    
+                await tx.carDetail.delete({
+                    where: {
+                        listingId: listing.id,
+                    },
+                });
+            }
+    
+            // حذف تفاصيل العقار
+            await tx.realEstateDetail.deleteMany({
+                where: {
+                    listingId: listing.id,
+                },
+            });
+    
+            // حذف الصور
+            await tx.listingImage.deleteMany({
+                where: {
+                    listingId: listing.id,
+                },
+            });
+    
+            // حذف الإعلان
+            await tx.listing.delete({
+                where: {
+                    id: listing.id,
+                },
+            });
+    
+            return {
+                message: "Listing deleted successfully",
+            };
+        });
+    }
+
+}

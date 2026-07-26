@@ -1,0 +1,551 @@
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { PrismaService } from "src/prisma/prisma.service";
+import { CreateListingDto } from "./dto/create-listing.dto";
+import { Category, CategoryType, ListingStatus, Prisma } from "@prisma/client";
+import { ErrorCode } from "src/common/errors/error-codes.enum";
+import { UpdateListingDto,} from "./dto/update-listing.dto";
+import { ListingTransactionHelper } from "./helpers/listing-transaction.helper";
+import { ListingValidationHelper } from "./helpers/listing-validation.helper";
+import { GetListingsDto } from "./dto/get-listing.dto";
+import { ListingStatusHelper } from "./helpers/listing-status.helper";
+import { GetAdminListingsDto } from "./dto/get-admin-listing.dto";
+
+
+@Injectable()
+export class ListingService {
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly validationHelper: ListingValidationHelper,
+        private readonly transactionHelper: ListingTransactionHelper,
+        private readonly statusHelper: ListingStatusHelper
+    ){}
+
+
+    async createListing(
+        userId: string,
+        dto: CreateListingDto,
+
+    ){
+        await this.validationHelper.validateUser(userId);
+        const detailType = this.validationHelper.validateDetailType(dto);
+        const category = await this.validationHelper.validateCategory(dto.categoryId, detailType);
+        if(detailType === CategoryType.real_estate){
+            await this.validationHelper.validateSubCategory(category,dto.realEstateDetail?.subCategoryId,);
+        }
+        await this.validationHelper.validateOwnershipStatus(
+            dto.realEstateDetail?.ownershipId,
+        );
+        return this.transactionHelper.createListingTransaction(userId,dto,category,detailType);
+    }
+
+    
+
+
+    async updateListing(
+        id: string,
+        userId: string,
+        dto: UpdateListingDto,
+    ) {
+        const listing = await this.prisma.listing.findUnique({
+            where: { id },
+        });
+    
+        if (!listing) {
+            throw new NotFoundException({
+                code: ErrorCode.LISTING_NOT_FOUND,
+                message: "Listing not found",
+            });
+        }
+    
+        if (listing.userId !== userId) {
+            throw new BadRequestException({
+                code: ErrorCode.INSUFFICIENT_PERMISSIONS,
+                message: "You are not allowed to edit this listing",
+            });
+        }
+    
+        this.validationHelper.validateEditableStatus(listing.status);
+    
+        const detailType = this.validationHelper.validateUpdateDetailType(dto);
+    
+        let category: Category | null = null;
+    
+        if (detailType && dto.categoryId) {
+            category = await this.validationHelper.validateCategory(
+                dto.categoryId,
+                detailType,
+            );
+    
+            if (detailType === CategoryType.real_estate) {
+                await this.validationHelper.validateSubCategory(category,dto.realEstateDetail?.subCategoryId,);
+            }
+        }
+        await this.validationHelper.validateOwnershipStatus(
+            dto.realEstateDetail?.ownershipId,
+        );
+    
+        return this.transactionHelper.updateListingTransaction(
+            listing,
+            dto,
+            category,
+            detailType,
+        );
+    }
+
+    async deleteListing(id: string, userId: string) {
+
+        const listing = await this.prisma.listing.findUnique({
+            where: { id },
+        });
+    
+        if (!listing) {
+            throw new NotFoundException({
+                code: ErrorCode.LISTING_NOT_FOUND,
+                message: "Listing not found",
+            });
+        }
+    
+        if (listing.userId !== userId) {
+            throw new BadRequestException({
+                code: ErrorCode.INSUFFICIENT_PERMISSIONS,
+                message: "You are not allowed to delete this listing",
+            });
+        }
+    
+        return this.transactionHelper.deleteListingTransaction(listing);
+
+    }
+
+    async getMyListings(userId: string) {
+
+        const listings = await this.prisma.listing.findMany({
+            where: {
+                userId,
+            },
+            include: {
+                images: {
+                    orderBy: {
+                        orderIndex: 'asc',
+                    },
+                },
+                carDetail: true,
+                realEstateDetail: true,
+            },
+            orderBy: {
+                createdAt: 'desc',
+            },
+        });
+    
+        return {
+            data: {
+                listings: listings.map((listing) =>
+                    this.addThumbnail(listing)
+                ),
+            },
+        };
+    }
+    async getListingById(id: string) {
+
+        const listing = await this.prisma.listing.findUnique({
+            where: {
+                id,
+            },
+            include: {
+                images: {
+                    orderBy: {
+                        orderIndex: 'asc',
+                    },
+                },
+                category: true,
+                user: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        phone: true,
+                    },
+                },
+                carDetail: {
+                    include: {
+                        parts: true,
+                    },
+                },
+                realEstateDetail: true,
+            },
+        });
+    
+        if (!listing) {
+            throw new NotFoundException({
+                code: ErrorCode.LISTING_NOT_FOUND,
+                message: "Listing not found",
+            });
+        }
+    
+        return {
+            data: {
+                listing: this.addThumbnail(listing),
+            },
+        };
+    }
+    async getAllListings(dto: GetListingsDto) {
+
+        const where: Prisma.ListingWhereInput = {};
+    
+        // حالياً نعرض فقط الإعلانات المقبولة
+        where.status = ListingStatus.approved;
+
+        if (
+            dto.ownershipId ||
+            dto.minArea ||
+            dto.maxArea ||
+            dto.region ||
+            dto.village
+        ) {
+            where.realEstateDetail = {
+                ...(dto.ownershipId && {
+                    ownershipId: dto.ownershipId,
+                }),
+        
+                ...(dto.minArea && {
+                    areaResidential: {
+                        gte: dto.minArea,
+                    },
+                }),
+        
+                ...(dto.maxArea && {
+                    areaResidential: {
+                        lte: dto.maxArea,
+                    },
+                }),
+        
+                ...(dto.region && {
+                    region: {
+                        contains: dto.region,
+                        mode: 'insensitive',
+                    },
+                }),
+        
+                ...(dto.village && {
+                    village: {
+                        contains: dto.village,
+                        mode: 'insensitive',
+                    },
+                }),
+            };
+        }
+        if (
+            dto.company ||
+            dto.model ||
+            dto.minYear ||
+            dto.maxYear ||
+            dto.transmission ||
+            dto.carClass ||
+            dto.mechanicalCondition ||
+            dto.registrationType
+        ) {
+        
+            where.carDetail = {
+        
+                ...(dto.company && {
+                    company: {
+                        contains: dto.company,
+                        mode: 'insensitive',
+                    },
+                }),
+        
+                ...(dto.model && {
+                    model: {
+                        contains: dto.model,
+                        mode: 'insensitive',
+                    },
+                }),
+        
+                ...(dto.minYear && {
+                    year: {
+                        gte: dto.minYear,
+                    },
+                }),
+        
+                ...(dto.maxYear && {
+                    year: {
+                        lte: dto.maxYear,
+                    },
+                }),
+        
+                ...(dto.transmission && {
+                    transmission: dto.transmission,
+                }),
+        
+                ...(dto.carClass && {
+                    carClass: {
+                        contains: dto.carClass,
+                        mode: 'insensitive',
+                    },
+                }),
+        
+                ...(dto.mechanicalCondition && {
+                    mechanicalCondition: dto.mechanicalCondition,
+                }),
+        
+                ...(dto.registrationType && {
+                    registrationType: dto.registrationType,
+                }),
+        
+            };
+        
+        }
+        
+        if (dto.categoryId) {
+            where.categoryId = dto.categoryId;
+        }
+    
+        if (dto.listingType) {
+            where.listingType = dto.listingType;
+        }
+        if(dto.isFeatured !== undefined){
+            where.isFeatured = dto.isFeatured === 'true';
+        }
+    
+        if (dto.minPrice || dto.maxPrice) {
+    
+            where.price = {};
+    
+            if (dto.minPrice) {
+                where.price.gte = dto.minPrice;
+            }
+    
+            if (dto.maxPrice) {
+                where.price.lte = dto.maxPrice;
+            }
+        }
+    
+        if (dto.search) {
+    
+            where.OR = [
+                {
+                    title: {
+                        contains: dto.search,
+                        mode: 'insensitive',
+                    },
+                },
+                {
+                    description: {
+                        contains: dto.search,
+                        mode: 'insensitive',
+                    },
+                },
+            ];
+        }
+        
+        const skip = (dto.page - 1) * dto.limit;
+    
+        const [listings, total] = await this.prisma.$transaction([
+    
+            this.prisma.listing.findMany({
+    
+                where,
+    
+                skip,
+    
+                take: dto.limit,
+    
+                orderBy: {
+                    createdAt: 'desc',
+                },
+    
+                include: {
+    
+                    images: {
+                        orderBy: {
+                            orderIndex: 'asc',
+                        },
+                    },
+    
+                    category: true,
+    
+                    carDetail: {
+                        include: {
+                            parts: true,
+                        },
+                    },
+    
+                    realEstateDetail: true,
+    
+                    user: {
+                        select: {
+                            id: true,
+                            firstName: true,
+                            lastName: true,
+                            phone: true,
+                        },
+                    },
+    
+                },
+    
+            }),
+    
+            this.prisma.listing.count({
+                where,
+            }),
+    
+        ]);
+        const listingsWithThumbnail = listings.map((listing) =>
+            this.addThumbnail(listing)
+        );
+        return {
+    
+            data: {
+    
+                listings: listingsWithThumbnail,
+    
+                pagination: {
+    
+                    total,
+    
+                    page: dto.page,
+    
+                    limit: dto.limit,
+    
+                    totalPages: Math.ceil(total / dto.limit),
+    
+                },
+    
+            },
+    
+        };
+    }
+    async submitListing(
+        id: string,
+        userId: string,
+    ) {
+        return this.statusHelper.submitListing(
+            id,
+            userId,
+        );
+    }
+    async approveListing(id: string, userId: string) {
+
+        const office = await this.prisma.office.findUnique({
+            where: {
+                userId: userId,
+            },
+        });
+    
+        if (!office) {
+            throw new NotFoundException({
+                code: ErrorCode.OFFICE_NOT_FOUND,
+                message: "Admin office not found",
+            });
+        }
+    
+        return this.statusHelper.approveListing(
+            id,
+            office.id,
+        );
+    } 
+    async rejectListing(id: string) {
+        return this.statusHelper.rejectListing(id);
+    }
+    
+    async archiveListing(id: string) {
+        return this.statusHelper.archiveListing(id);
+    }
+    async featureListing(id: string) {
+        return this.statusHelper.featureListing(id);
+    }
+    async reserveListing(id: string) {
+        return this.statusHelper.reserveListing(id);
+    }
+    async getAdminListings(query: GetAdminListingsDto) {
+        const where: Prisma.ListingWhereInput = {};
+
+
+        if (query.status) {
+            where.status = query.status;
+        }
+
+
+        if (query.isFeatured !== undefined) {
+            where.isFeatured = query.isFeatured === 'true';
+        }
+
+
+        if (query.isReserved !== undefined) {
+            where.isReserved = query.isReserved === 'true';
+        }
+
+
+        if (query.search) {
+
+            where.OR = [
+                {
+                    title:{
+                        contains: query.search,
+                        mode:'insensitive'
+                    }
+                },
+                {
+                    description:{
+                        contains: query.search,
+                        mode:'insensitive'
+                    }
+                }
+            ];
+
+        }
+        const listings = await this.prisma.listing.findMany({
+            where,
+            include: {
+                user:{
+                    select:{
+                        id:true,
+                        firstName:true,
+                        middleName:true,
+                        lastName:true,
+                        phone:true,
+                        location:true,
+                        role:true,
+                        status:true
+                    }
+                },
+                category: true,
+                images: {
+                    orderBy: {
+                        orderIndex: 'asc',
+                    },
+                },
+                carDetail:{
+                    include:{
+                        parts:true
+                    }
+                },
+                realEstateDetail:true
+            },
+            orderBy: {
+                createdAt: 'desc',
+            },
+        });
+    
+        return {
+            data: {
+                listings,
+            },
+        };
+    }
+
+    private addThumbnail(listing: any) {
+
+        return {
+            ...listing,
+    
+            thumbnail:
+                listing.images?.length > 0
+                    ? [...listing.images]
+                        .sort(
+                            (a,b)=>a.orderIndex-b.orderIndex
+                        )[0]
+                        .imageUrl
+                    : null,
+        };
+    }
+}
