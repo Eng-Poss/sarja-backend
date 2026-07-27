@@ -25,7 +25,6 @@ import { CurrentUser } from "src/auth/decorators/current-user.decorator";
 
 import type { JwtPayload } from "src/auth/types/jwt-payload.type";
 
-
 import {
     ApiBearerAuth,
     ApiOperation,
@@ -36,106 +35,113 @@ import {
 } from "@nestjs/swagger";
 
 
-import { ErrorResponseDto } from "src/common/dto/error-response.dto";
 
-
-
-@ApiTags('Admin - Listings')
-@ApiBearerAuth('access-token')
-
-@Controller('admin/listings')
-
-@UseGuards(AuthGuard('jwt'))
-
+@ApiTags("Admin - Listings")
+@ApiBearerAuth("access-token")
+@Controller("admin/listings")
+@UseGuards(AuthGuard("jwt"))
 @Roles(UserRole.admin)
 
 @ApiResponse({
     status:401,
-    description:'Unauthorized',
-    type:ErrorResponseDto,
+    description:"Unauthorized",
+    schema:{
+        example:{
+            error:{
+                code:"UNAUTHORIZED",
+                message:"Authentication required",
+                statusCode:401
+            }
+        }
+    }
 })
 
 @ApiResponse({
     status:403,
-    description:'Forbidden',
-    type:ErrorResponseDto,
+    description:"Forbidden",
+    schema:{
+        example:{
+            error:{
+                code:"FORBIDDEN",
+                message:"You do not have permission to perform this action",
+                statusCode:403
+            }
+        }
+    }
 })
 
 export class AdminListingController {
-
 
 constructor(
     private readonly listingService: ListingService,
 ){}
 
 
-
-// =========================
+// =====================================================
 // GET ALL LISTINGS
-// =========================
+// =====================================================
 
 
 @Get()
 
-
 @ApiOperation({
-    summary:'Get all listings for admin',
-    description:'Returns listings with filters for administration.',
+    summary:"Get all listings for admin",
+    description:
+        "Returns all listings with filters for administration purposes."
 })
 
-
 @ApiQuery({
-    name:'status',
+    name:"status",
     required:false,
     enum:ListingStatus,
+    description:"Filter listings by listing status"
 })
 
-
 @ApiQuery({
-    name:'isFeatured',
+    name:"isFeatured",
     required:false,
     type:Boolean,
+    description:"Filter featured listings"
 })
 
-
 @ApiQuery({
-    name:'isReserved',
+    name:"isReserved",
     required:false,
     type:Boolean,
+    description:"Filter reserved listings"
 })
 
-
 @ApiQuery({
-    name:'search',
+    name:"search",
     required:false,
     type:String,
+    description:"Search listings by title or description"
 })
-
 
 @ApiResponse({
     status:200,
-    description:'Listings fetched successfully',
+    description:"Listings fetched successfully",
     schema:{
         example:{
             message:"Listings fetched successfully",
-
             data:{
                 listings:[
                     {
-                        id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                        id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
 
                         title:"Apartment for sale",
 
                         description:"Nice apartment",
 
-                        price:50000,
+                        price:"50000",
+
+                        listingType:"buy",
 
                         status:"pending",
 
                         isFeatured:false,
 
                         isReserved:false,
-
 
                         user:{
                             id:"user-uuid",
@@ -144,12 +150,10 @@ constructor(
                             phone:"0999999999"
                         },
 
-
                         category:{
-                            id:"category-uuid",
+                            id:"c3acb59f-edcb-4473-b2e0-bd7de49bb4be",
                             name:"Apartment"
                         },
-
 
                         createdAt:"2026-07-27T10:00:00.000Z"
                     }
@@ -159,9 +163,22 @@ constructor(
     }
 })
 
+@ApiResponse({
+    status:400,
+    description:"Invalid query parameters",
+    schema:{
+        example:{
+            error:{
+                code:"VALIDATION_ERROR",
+                message:"Invalid filter parameters",
+                statusCode:400
+            }
+        }
+    }
+})
 
 getAllListings(
-    @Query() query:GetAdminListingsDto
+    @Query() query:GetAdminListingsDto,
 ){
 
     return this.listingService.getAdminListings(query);
@@ -170,40 +187,34 @@ getAllListings(
 
 
 
+// =====================================================
+// APPROVE LISTING
+// =====================================================
 
 
-
-// =========================
-// APPROVE
-// =========================
-
-
-@Patch(':id/approve')
-
+@Patch(":id/approve")
 
 @ApiOperation({
-    summary:'Approve listing',
-    description:'Approve a pending listing.',
+    summary:"Approve listing",
+    description:
+        "Approve a pending listing and make it publicly available."
 })
-
 
 @ApiParam({
-    name:'id',
-    format:'uuid'
+    name:"id",
+    format:"uuid",
+    description:"Listing UUID"
 })
-
 
 @ApiResponse({
     status:200,
-    description:'Listing approved successfully',
+    description:"Listing approved successfully",
     schema:{
         example:{
             message:"Listing approved successfully",
-
             data:{
                 listing:{
-                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
-
+                    id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
                     status:"approved"
                 }
             }
@@ -211,72 +222,74 @@ getAllListings(
     }
 })
 
-
 @ApiResponse({
     status:400,
-    description:'Invalid listing status',
-    type:ErrorResponseDto,
+    description:"Invalid listing status",
+    schema:{
+        example:{
+            error:{
+                code:"INVALID_LISTING_STATUS",
+                message:"Listing cannot be approved from current status",
+                statusCode:400
+            }
+        }
+    }
 })
-
 
 @ApiResponse({
     status:404,
-    description:'Listing not found',
-    type:ErrorResponseDto,
+    description:"Listing not found",
+    schema:{
+        example:{
+            error:{
+                code:"LISTING_NOT_FOUND",
+                message:"The requested listing does not exist",
+                statusCode:404
+            }
+        }
+    }
 })
 
-
 approveListing(
-
-    @Param('id',ParseUUIDPipe) id:string,
+    @Param("id",ParseUUIDPipe) id:string,
 
     @CurrentUser() admin:JwtPayload,
-
 ){
 
     return this.listingService.approveListing(
         id,
-        admin.sub
+        admin.sub,
     );
 
 }
+// =====================================================
+// REJECT LISTING
+// =====================================================
 
 
-
-
-
-
-// =========================
-// REJECT
-// =========================
-
-
-@Patch(':id/reject')
-
+@Patch(":id/reject")
 
 @ApiOperation({
-    summary:'Reject listing',
-    description:'Reject a pending listing.',
+    summary:"Reject listing",
+    description:
+        "Reject a pending listing. The listing will no longer be visible publicly."
 })
-
 
 @ApiParam({
-    name:'id',
-    format:'uuid'
+    name:"id",
+    format:"uuid",
+    description:"Listing UUID"
 })
-
 
 @ApiResponse({
     status:200,
-    description:'Listing rejected successfully',
+    description:"Listing rejected successfully",
     schema:{
         example:{
             message:"Listing rejected successfully",
-
             data:{
                 listing:{
-                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
-
+                    id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
                     status:"rejected"
                 }
             }
@@ -284,25 +297,36 @@ approveListing(
     }
 })
 
-
 @ApiResponse({
     status:400,
-    description:'Invalid listing status',
-    type:ErrorResponseDto,
+    description:"Invalid listing status",
+    schema:{
+        example:{
+            error:{
+                code:"INVALID_LISTING_STATUS",
+                message:"Listing cannot be rejected from current status",
+                statusCode:400
+            }
+        }
+    }
 })
-
 
 @ApiResponse({
     status:404,
-    description:'Listing not found',
-    type:ErrorResponseDto,
+    description:"Listing not found",
+    schema:{
+        example:{
+            error:{
+                code:"LISTING_NOT_FOUND",
+                message:"The requested listing does not exist",
+                statusCode:404
+            }
+        }
+    }
 })
 
-
 rejectListing(
-
-    @Param('id',ParseUUIDPipe) id:string,
-
+    @Param("id",ParseUUIDPipe) id:string,
 ){
 
     return this.listingService.rejectListing(id);
@@ -311,40 +335,34 @@ rejectListing(
 
 
 
+// =====================================================
+// ARCHIVE LISTING
+// =====================================================
 
 
-
-// =========================
-// ARCHIVE
-// =========================
-
-
-@Patch(':id/archive')
-
+@Patch(":id/archive")
 
 @ApiOperation({
-    summary:'Archive listing',
-    description:'Archive an approved listing.',
+    summary:"Archive listing",
+    description:
+        "Archive an approved listing. Archived listings are removed from public results."
 })
-
 
 @ApiParam({
-    name:'id',
-    format:'uuid'
+    name:"id",
+    format:"uuid",
+    description:"Listing UUID"
 })
-
 
 @ApiResponse({
     status:200,
-    description:'Listing archived successfully',
+    description:"Listing archived successfully",
     schema:{
         example:{
             message:"Listing archived successfully",
-
             data:{
                 listing:{
-                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
-
+                    id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
                     status:"archived"
                 }
             }
@@ -352,67 +370,70 @@ rejectListing(
     }
 })
 
-
 @ApiResponse({
     status:400,
-    description:'Invalid listing status',
-    type:ErrorResponseDto,
+    description:"Invalid listing status",
+    schema:{
+        example:{
+            error:{
+                code:"INVALID_LISTING_STATUS",
+                message:"Listing cannot be archived from current status",
+                statusCode:400
+            }
+        }
+    }
 })
-
 
 @ApiResponse({
     status:404,
-    description:'Listing not found',
-    type:ErrorResponseDto,
+    description:"Listing not found",
+    schema:{
+        example:{
+            error:{
+                code:"LISTING_NOT_FOUND",
+                message:"The requested listing does not exist",
+                statusCode:404
+            }
+        }
+    }
 })
 
-
 archiveListing(
-
-    @Param('id',ParseUUIDPipe) id:string,
-
+    @Param("id",ParseUUIDPipe) id:string,
 ){
 
     return this.listingService.archiveListing(id);
 
 }
+// =====================================================
+// TOGGLE FEATURED LISTING
+// =====================================================
 
 
-
-
-
-
-// =========================
-// FEATURED
-// =========================
-
-
-@Patch(':id/featured')
-
+@Patch(":id/featured")
 
 @ApiOperation({
-    summary:'Toggle featured listing',
-    description:'Enable or disable featured status.',
+    summary:"Toggle featured listing",
+    description:
+        "Enable or disable featured status for a listing."
 })
 
-
 @ApiParam({
-    name:'id',
-    format:'uuid'
+    name:"id",
+    format:"uuid",
+    description:"Listing UUID"
 })
 
 
 @ApiResponse({
     status:200,
-    description:'Feature status updated successfully',
+    description:"Feature status updated successfully",
     schema:{
         example:{
             message:"Feature status updated successfully",
-
             data:{
                 listing:{
-                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
-
+                    id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
                     isFeatured:true
                 }
             }
@@ -423,15 +444,21 @@ archiveListing(
 
 @ApiResponse({
     status:404,
-    description:'Listing not found',
-    type:ErrorResponseDto,
+    description:"Listing not found",
+    schema:{
+        example:{
+            error:{
+                code:"LISTING_NOT_FOUND",
+                message:"The requested listing does not exist",
+                statusCode:404
+            }
+        }
+    }
 })
 
 
 featureListing(
-
-    @Param('id',ParseUUIDPipe) id:string,
-
+    @Param("id",ParseUUIDPipe) id:string,
 ){
 
     return this.listingService.featureListing(id);
@@ -440,40 +467,36 @@ featureListing(
 
 
 
+// =====================================================
+// TOGGLE RESERVED LISTING
+// =====================================================
 
 
-
-// =========================
-// RESERVED
-// =========================
-
-
-@Patch(':id/reserved')
-
+@Patch(":id/reserved")
 
 @ApiOperation({
-    summary:'Toggle reserved listing',
-    description:'Mark listing as reserved or available.',
+    summary:"Toggle reserved listing",
+    description:
+        "Mark a listing as reserved or available."
 })
 
 
 @ApiParam({
-    name:'id',
-    format:'uuid'
+    name:"id",
+    format:"uuid",
+    description:"Listing UUID"
 })
 
 
 @ApiResponse({
     status:200,
-    description:'Reservation status updated successfully',
+    description:"Reservation status updated successfully",
     schema:{
         example:{
             message:"Reservation status updated successfully",
-
             data:{
                 listing:{
-                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
-
+                    id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
                     isReserved:true
                 }
             }
@@ -483,21 +506,41 @@ featureListing(
 
 
 @ApiResponse({
+    status:400,
+    description:"Invalid listing operation",
+    schema:{
+        example:{
+            error:{
+                code:"INVALID_LISTING_OPERATION",
+                message:"Cannot update reservation status for this listing",
+                statusCode:400
+            }
+        }
+    }
+})
+
+
+@ApiResponse({
     status:404,
-    description:'Listing not found',
-    type:ErrorResponseDto,
+    description:"Listing not found",
+    schema:{
+        example:{
+            error:{
+                code:"LISTING_NOT_FOUND",
+                message:"The requested listing does not exist",
+                statusCode:404
+            }
+        }
+    }
 })
 
 
 reserveListing(
-
-    @Param('id',ParseUUIDPipe) id:string,
-
+    @Param("id",ParseUUIDPipe) id:string,
 ){
 
     return this.listingService.reserveListing(id);
 
 }
-
 
 }

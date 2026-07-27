@@ -3,20 +3,16 @@ import { ApiProperty } from '@nestjs/swagger';
 export class ErrorResponseDto {
 
     @ApiProperty({
-        example: 'ERROR_CODE',
+        example:{
+            code:"VALIDATION_ERROR",
+            message:"Invalid request data",
+            statusCode:400
+        }
     })
-    code: string;
-
-
-    @ApiProperty({
-        example: 'Error message',
-    })
-    message: string;
-
-
-    @ApiProperty({
-        example: 400,
-    })
-    statusCode: number;
+    error:{
+        code:string;
+        message:string;
+        statusCode:number;
+    };
 
 }
