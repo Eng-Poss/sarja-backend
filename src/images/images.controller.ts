@@ -58,17 +58,33 @@ import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
         @ApiResponse({
             status:400,
             description:'Invalid upload request',
-            type: ErrorResponseDto,
-        })
-        @ApiResponse({
+            schema:{
+                example:{
+                    code:'INVALID_IMAGE_UPLOAD',
+                    message:'No images uploaded',
+                    statusCode:400,
+                }
+            }
+        })@ApiResponse({
             status:403,
             description:'Forbidden',
-            type: ErrorResponseDto,
-        })
-        @ApiResponse({
+            schema:{
+                example:{
+                    code:'FORBIDDEN',
+                    message:'You are not allowed to upload images for this listing',
+                    statusCode:403,
+                }
+            }
+        })@ApiResponse({
             status:404,
             description:'Listing not found',
-            type: ErrorResponseDto,
+            schema:{
+                example:{
+                    code:'LISTING_NOT_FOUND',
+                    message:'Listing not found',
+                    statusCode:404,
+                }
+            }
         })
         @UseInterceptors(
         FilesInterceptor(
@@ -121,16 +137,27 @@ import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
             status:200,
             description:'Image deleted successfully',
             type:DeleteImageResponseDto,
-        })
-        @ApiResponse({
+        })@ApiResponse({
             status:403,
             description:'Forbidden',
-            type: ErrorResponseDto,
+            schema:{
+                example:{
+                    code:'FORBIDDEN',
+                    message:'You are not allowed to delete this image',
+                    statusCode:403,
+                }
+            }
         })
         @ApiResponse({
             status:404,
             description:'Image not found',
-            type: ErrorResponseDto,
+            schema:{
+                example:{
+                    code:'IMAGE_NOT_FOUND',
+                    message:'Image not found',
+                    statusCode:404,
+                }
+            }
         })
         deleteImage(
     

@@ -55,9 +55,24 @@ constructor(
         summary:'Get all listings for admin',
         description:'Returns listings with filters for administration.',
     })
-@ApiResponse({
+    @ApiResponse({
         status:200,
         description:'Listings fetched successfully',
+        schema:{
+            example:{
+                message:"Listings fetched successfully",
+                data:{
+                    listings:[
+                        {
+                            id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                            title:"Apartment for sale",
+                            status:"pending",
+                            price:50000
+                        }
+                    ]
+                }
+            }
+        }
     })
 @Get()
 
@@ -80,16 +95,40 @@ getAllListings(
 @ApiResponse({
     status:200,
     description:'Listing approved successfully',
+    schema:{
+        example:{
+            message:"Listing approved successfully",
+            data:{
+                listing:{
+                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                    status:"approved"
+                }
+            }
+        }
+    }
 })
 @ApiResponse({
     status:400,
     description:'Invalid listing status',
-    type:ErrorResponseDto,
+    schema:{
+        example:{
+            code:"INVALID_LISTING_STATUS",
+            message:"Only pending listings can be approved",
+            statusCode:400
+        }
+    }
 })
+
 @ApiResponse({
     status:404,
     description:'Listing not found',
-    type:ErrorResponseDto,
+    schema:{
+        example:{
+            code:"LISTING_NOT_FOUND",
+            message:"Listing not found",
+            statusCode:404
+        }
+    }
 })
 @Patch(':id/approve')
 approveListing(
@@ -107,20 +146,42 @@ return this.listingService.approveListing(id,admin.sub);
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
-})
-@ApiResponse({
+})@ApiResponse({
     status:200,
     description:'Listing rejected successfully',
-})
-@ApiResponse({
+    schema:{
+        example:{
+            message:"Listing rejected successfully",
+            data:{
+                listing:{
+                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                    status:"rejected"
+                }
+            }
+        }
+    }
+})@ApiResponse({
     status:400,
     description:'Invalid listing status',
-    type:ErrorResponseDto,
+    schema:{
+        example:{
+            code:"INVALID_LISTING_STATUS",
+            message:"Only pending listings can be rejected",
+            statusCode:400
+        }
+    }
 })
+
 @ApiResponse({
     status:404,
     description:'Listing not found',
-    type:ErrorResponseDto,
+    schema:{
+        example:{
+            code:"LISTING_NOT_FOUND",
+            message:"Listing not found",
+            statusCode:404
+        }
+    }
 })
 @Patch(':id/reject')
 rejectListing(
@@ -136,20 +197,42 @@ rejectListing(
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
-})
-@ApiResponse({
+})@ApiResponse({
     status:200,
     description:'Listing archived successfully',
-})
-@ApiResponse({
+    schema:{
+        example:{
+            message:"Listing archived successfully",
+            data:{
+                listing:{
+                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                    status:"archived"
+                }
+            }
+        }
+    }
+})@ApiResponse({
     status:400,
-    description:'Only approved listings can be archived',
-    type:ErrorResponseDto,
+    description:'Invalid listing status',
+    schema:{
+        example:{
+            code:"INVALID_LISTING_STATUS",
+            message:"Only pending listings can be rejected",
+            statusCode:400
+        }
+    }
 })
+
 @ApiResponse({
     status:404,
     description:'Listing not found',
-    type:ErrorResponseDto,
+    schema:{
+        example:{
+            code:"LISTING_NOT_FOUND",
+            message:"Listing not found",
+            statusCode:404
+        }
+    }
 })
 @Patch(':id/archive')
 archiveListing(
@@ -165,15 +248,34 @@ archiveListing(
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
-})
-@ApiResponse({
+})@ApiResponse({
     status:200,
     description:'Feature status updated successfully',
-})
-@ApiResponse({
-    status:404,
-    description:'Listing not found',
-    type:ErrorResponseDto,
+    schema:{
+        example:{
+            message:"Feature status updated successfully",
+            data:{
+                listing:{
+                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                    isFeatured:true
+                }
+            }
+        }
+    }
+})@ApiResponse({
+    status:200,
+    description:'Feature status updated successfully',
+    schema:{
+        example:{
+            message:"Feature status updated successfully",
+            data:{
+                listing:{
+                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                    isFeatured:true
+                }
+            }
+        }
+    }
 })
 @Patch(':id/featured')
 featureListing(
@@ -189,10 +291,20 @@ featureListing(
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
-})
-@ApiResponse({
+})@ApiResponse({
     status:200,
     description:'Reservation status updated successfully',
+    schema:{
+        example:{
+            message:"Reservation status updated successfully",
+            data:{
+                listing:{
+                    id:"6f4bb9c3-69b8-4d0c-a3fc-cb5f63e4f9ab",
+                    isReserved:true
+                }
+            }
+        }
+    }
 })
 @ApiResponse({
     status:404,
