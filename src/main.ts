@@ -48,12 +48,7 @@ async function bootstrap() {
     app,
     config,
   );
-
-  if (document.components && document.components.schemas) {
-    delete document.components.schemas;
-  }
-
-
+  
 SwaggerModule.setup(
   'api/docs',
   app,

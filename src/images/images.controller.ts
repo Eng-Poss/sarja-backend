@@ -8,6 +8,7 @@
     import { multerConfig } from './config/multer.config';
     import { UploadImagesResponseDto } from './dto/upload-images-response.dto';
     import { DeleteImageResponseDto } from './dto/delete-image-response.dto';
+import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
     
     
     @ApiTags('Images')
@@ -55,19 +56,19 @@
         type: UploadImagesResponseDto,
         })
         @ApiResponse({
-        status: 400,
-        description:
-            'No images uploaded or maximum images exceeded',
+            status:400,
+            description:'Invalid upload request',
+            type: ErrorResponseDto,
         })
         @ApiResponse({
-        status: 403,
-        description:
-            'User is not allowed to upload images',
+            status:403,
+            description:'Forbidden',
+            type: ErrorResponseDto,
         })
         @ApiResponse({
-        status:404,
-        description:
-            'Listing not found',
+            status:404,
+            description:'Listing not found',
+            type: ErrorResponseDto,
         })
         @UseInterceptors(
         FilesInterceptor(
@@ -123,11 +124,13 @@
         })
         @ApiResponse({
             status:403,
-            description:'User is not allowed to delete this image',
+            description:'Forbidden',
+            type: ErrorResponseDto,
         })
         @ApiResponse({
             status:404,
             description:'Image not found',
+            type: ErrorResponseDto,
         })
         deleteImage(
     
