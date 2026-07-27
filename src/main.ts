@@ -48,15 +48,20 @@ async function bootstrap() {
     app,
     config,
   );
-  
+
 SwaggerModule.setup(
   'api/docs',
   app,
   document,
 );
 
-
+console.log('Starting server...');
   await app.listen(process.env.PORT ?? 3000);
+
+  console.log(
+    `Server running on ${process.env.PORT}`
+  );
 }
+
 
 bootstrap();
