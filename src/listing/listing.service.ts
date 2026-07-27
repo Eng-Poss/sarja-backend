@@ -137,6 +137,7 @@ export class ListingService {
         });
     
         return {
+            message:"User listings fetched successfully",
             data: {
                 listings: listings.map((listing) =>
                     this.addThumbnail(listing)

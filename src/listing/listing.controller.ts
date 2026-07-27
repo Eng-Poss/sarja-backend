@@ -12,7 +12,6 @@ import {
     } from "@nestjs/common";
     
     import { AuthGuard } from "@nestjs/passport";
-    
     import { ListingService } from "./listing.service";
     
     import { CurrentUser } from "src/auth/decorators/current-user.decorator";
@@ -30,8 +29,6 @@ import {
     ApiResponse,
     ApiTags,
     } from "@nestjs/swagger";
-    
-    import { ErrorResponseDto } from "src/common/dto/error-response.dto";
     
     
     @ApiTags("Listings")
@@ -54,11 +51,13 @@ import {
     @ApiOperation({
     summary:"Create listing",
     description:
-    "Create a new real estate or car listing. New listings require admin approval."
+    "Create a new listing. A listing must be either a car listing OR a real estate listing. Sending both carDetail and realEstateDetail is not allowed. New listings require admin approval."
     })
+    
     @ApiBody({
     type:CreateListingDto
     })
+    
     @ApiResponse({
     status:201,
     description:"Listing created successfully",
@@ -68,17 +67,18 @@ import {
     data:{
     listing:{
     id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
-    title:"Apartment for sale",
-    price:"50000",
+    title:"2019 Toyota Corolla",
+    price:"18500.5",
     listingType:"buy",
     status:"pending",
-    categoryId:"c3ac124f-edcb-4473-b2e0-bd7de49bb4be",
+    categoryId:"ed281bae-9f7c-4f25-8ff7-10ed8b79fcb0",
     createdAt:"2026-07-27T10:00:00.000Z"
     }
     }
     }
     }
     })
+    
     @ApiResponse({
     status:400,
     description:"Invalid listing data",
@@ -92,6 +92,7 @@ import {
     }
     }
     })
+    
     @ApiResponse({
     status:404,
     description:"Category not found",
@@ -105,6 +106,7 @@ import {
     }
     }
     })
+    
     createListing(
     @CurrentUser() user:JwtPayload,
     @Body() dto:CreateListingDto,
@@ -127,8 +129,9 @@ import {
     @ApiOperation({
     summary:"Get public listings",
     description:
-    "Returns approved listings only with optional filters."
+    "Returns approved listings only. Supports filtering by category, price and listing type."
     })
+    
     @ApiResponse({
     status:200,
     description:"Listings fetched successfully",
@@ -150,7 +153,7 @@ import {
     images:[
     {
     id:"image-id",
-    imageUrl:"/uploads/villa.jpg",
+    imageUrl:"https://example.com/villa.jpg",
     orderIndex:0
     }
     ],
@@ -161,6 +164,7 @@ import {
     }
     }
     })
+    
     getAllListings(
     @Query() query:GetListingsDto,
     ){
@@ -179,8 +183,9 @@ import {
     @ApiOperation({
     summary:"Get my listings",
     description:
-    "Returns listings created by authenticated user."
+    "Returns all listings created by authenticated user."
     })
+    
     @ApiResponse({
     status:200,
     description:"User listings fetched successfully",
@@ -190,20 +195,50 @@ import {
     data:{
     listings:[
     {
-    id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
-    title:"Apartment for sale",
-    price:"50000",
+    id:"a4318a57-341f-45e1-8c98-12941bb54ae7",
+    title:"2019 Toyota Corolla in excellent condition",
+    description:"Single owner, full service history, no accidents.",
+    price:"18500.5",
     listingType:"buy",
     status:"pending",
+    
+    category:{
+    id:"ed281bae-9f7c-4f25-8ff7-10ed8b79fcb0",
+    name:"Toyota"
+    },
+    
+    thumbnail:
+    "https://example.com/car.jpg",
+    
+    images:[
+    {
+    id:"74790ecb-0c0e-46d3-a227-0279395a215e",
+    imageUrl:"https://example.com/car.jpg",
+    orderIndex:0
+    }
+    ],
+    
+    carDetail:{
+    company:"Toyota",
+    model:"Corolla",
+    year:2019
+    },
+    
+    realEstateDetail:null,
+    
     isFeatured:false,
     isReserved:false,
-    createdAt:"2026-07-27T10:00:00.000Z"
+    reviewCount:0,
+    
+    createdAt:"2026-07-27T09:35:43.685Z",
+    updatedAt:"2026-07-27T09:35:43.685Z"
     }
     ]
     }
     }
     }
     })
+    
     getMyListings(
     @CurrentUser() user:JwtPayload,
     ){
@@ -213,7 +248,6 @@ import {
     );
     
     }
-
     // =====================================================
 // GET LISTING BY ID
 // =====================================================
@@ -223,13 +257,15 @@ import {
 @ApiOperation({
 summary:"Get listing by ID",
 description:
-"Returns complete listing details including category, images and real estate or car details."
+"Returns complete listing details. The listing contains either carDetail or realEstateDetail, never both."
 })
+
 @ApiParam({
 name:"id",
 format:"uuid",
 description:"Listing UUID"
 })
+
 @ApiResponse({
 status:200,
 description:"Listing fetched successfully",
@@ -239,46 +275,53 @@ message:"Listing fetched successfully",
 data:{
 listing:{
 id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
-title:"Apartment for sale",
-description:"Nice apartment in city center",
-price:"50000",
+
+title:"2019 Toyota Corolla in excellent condition",
+
+description:
+"Single owner, full service history, no accidents.",
+
+price:"18500.5",
+
 listingType:"buy",
+
 status:"approved",
 
 category:{
-id:"c3acb59f-edcb-4473-b2e0-bd7de49bb4be",
-name:"Apartment"
+id:"ed281bae-9f7c-4f25-8ff7-10ed8b79fcb0",
+name:"Toyota"
 },
 
 images:[
 {
 id:"image-id",
-imageUrl:"/uploads/apartment.jpg",
+imageUrl:"https://example.com/car.jpg",
 orderIndex:0
 }
 ],
 
-realEstateDetail:{
-areaResidential:120,
-rooms:3,
-floors:2,
-region:"As-Suwayda",
-village:"Salkhad",
-street:"Main Street",
-
-ownership:{
-id:"fdfac0e4-6472-4774-ab7f-7ff85511ea8a",
-name:"owned"
-}
+carDetail:{
+company:"Toyota",
+model:"Corolla",
+year:2019,
+odometer:85000,
+registrationType:"old",
+transmission:"automatic",
+mechanicalCondition:"clean"
 },
 
+realEstateDetail:null,
+
 createdAt:"2026-07-27T10:00:00.000Z",
+
 updatedAt:"2026-07-27T10:00:00.000Z"
+
 }
 }
 }
 }
 })
+
 @ApiResponse({
 status:404,
 description:"Listing not found",
@@ -292,6 +335,7 @@ statusCode:404
 }
 }
 })
+
 getListingById(
 @Param("id",ParseUUIDPipe) id:string,
 ){
@@ -307,35 +351,46 @@ return this.listingService.getListingById(id);
 
 
 @Patch(":id")
+
 @ApiOperation({
 summary:"Update listing",
 description:
-"Updates an existing listing. Updated listings are sent again for admin review."
+"Updates an existing listing. Updated listings return to pending status and require admin approval again."
 })
+
 @ApiParam({
 name:"id",
 format:"uuid",
 description:"Listing UUID"
 })
+
 @ApiResponse({
 status:200,
 description:"Listing updated successfully",
 schema:{
 example:{
 message:"Listing updated successfully and submitted for review",
+
 data:{
 listing:{
 id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
-title:"Updated apartment",
-price:"60000",
+
+title:"Updated Toyota Corolla",
+
+price:"19000",
+
 listingType:"buy",
+
 status:"pending",
+
 updatedAt:"2026-07-27T10:00:00.000Z"
 }
 }
 }
 }
 })
+
+
 @ApiResponse({
 status:400,
 description:"Invalid update data",
@@ -349,6 +404,8 @@ statusCode:400
 }
 }
 })
+
+
 @ApiResponse({
 status:404,
 description:"Listing not found",
@@ -362,9 +419,13 @@ statusCode:404
 }
 }
 })
+
+
 updateListing(
 @Param("id",ParseUUIDPipe) id:string,
+
 @CurrentUser() user:JwtPayload,
+
 @Body() dto:UpdateListingDto,
 ){
 
@@ -383,34 +444,42 @@ dto
 
 
 @Patch(":id/submit")
+
 @ApiOperation({
 summary:"Submit rejected listing again",
 description:
-"Allows the owner to resubmit a rejected listing after fixing the issues."
+"Allows the owner to submit a rejected listing again after fixing the problems."
 })
+
 @ApiParam({
 name:"id",
 format:"uuid",
 description:"Listing UUID"
 })
+
+
 @ApiResponse({
 status:200,
 description:"Listing submitted successfully",
 schema:{
 example:{
 message:"Listing submitted successfully",
+
 data:{
 listing:{
 id:"850a3681-9c21-4f05-a097-1b7cd9c21299",
+
 status:"pending"
 }
 }
 }
 }
 })
+
+
 @ApiResponse({
 status:400,
-description:"Cannot submit listing",
+description:"Invalid listing status",
 schema:{
 example:{
 error:{
@@ -421,6 +490,8 @@ statusCode:400
 }
 }
 })
+
+
 @ApiResponse({
 status:404,
 description:"Listing not found",
@@ -434,8 +505,11 @@ statusCode:404
 }
 }
 })
+
+
 submitListing(
 @Param("id",ParseUUIDPipe) id:string,
+
 @CurrentUser() user:JwtPayload,
 ){
 
@@ -446,23 +520,26 @@ user.sub
 
 }
 
-
 // =====================================================
 // DELETE LISTING
 // =====================================================
 
 
 @Delete(":id")
+
 @ApiOperation({
 summary:"Delete listing",
 description:
-"Permanently deletes listing and related details."
+"Permanently deletes the listing and its related details. Only the owner of the listing can delete it."
 })
+
 @ApiParam({
 name:"id",
 format:"uuid",
 description:"Listing UUID"
 })
+
+
 @ApiResponse({
 status:200,
 description:"Listing deleted successfully",
@@ -473,6 +550,8 @@ data:null
 }
 }
 })
+
+
 @ApiResponse({
 status:404,
 description:"Listing not found",
@@ -486,8 +565,11 @@ statusCode:404
 }
 }
 })
+
+
 deleteListing(
 @Param("id",ParseUUIDPipe) id:string,
+
 @CurrentUser() user:JwtPayload,
 ){
 
@@ -497,5 +579,6 @@ user.sub
 );
 
 }
+
 
 }
