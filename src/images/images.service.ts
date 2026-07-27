@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { ListingStatus, Prisma } from "@prisma/client";
 import { ErrorCode } from "src/common/errors/error-codes.enum";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -39,7 +39,7 @@ constructor(
             });
         }
         if (listing.userId !== userId) {
-            throw new BadRequestException({
+            throw new ForbiddenException({
             code: ErrorCode.INSUFFICIENT_PERMISSIONS,
             message: 'You are not allowed to upload images to this listing',
             });

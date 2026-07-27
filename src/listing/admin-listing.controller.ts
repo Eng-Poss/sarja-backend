@@ -12,10 +12,12 @@ import {
     ApiTags,
     ApiParam,
     ApiQuery,
+    ApiResponse,
 } from '@nestjs/swagger';
+import { ErrorResponseDto } from "src/common/dto/error-response.dto";
 
 @ApiTags('Admin - Listings')
-@ApiBearerAuth()
+@ApiBearerAuth('access-token')
 @Controller('admin/listings')
 @UseGuards(AuthGuard('jwt'))
 @Roles(UserRole.admin)
@@ -49,7 +51,16 @@ constructor(
         type: String,
         description: 'Search in title or description',
     })
+@ApiOperation({
+        summary:'Get all listings for admin',
+        description:'Returns listings with filters for administration.',
+    })
+@ApiResponse({
+        status:200,
+        description:'Listings fetched successfully',
+    })
 @Get()
+
 getAllListings(
     @Query() query: GetAdminListingsDto) {
     return this.listingService.getAdminListings(query);
@@ -65,6 +76,20 @@ getAllListings(
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
+})
+@ApiResponse({
+    status:200,
+    description:'Listing approved successfully',
+})
+@ApiResponse({
+    status:400,
+    description:'Invalid listing status',
+    type:ErrorResponseDto,
+})
+@ApiResponse({
+    status:404,
+    description:'Listing not found',
+    type:ErrorResponseDto,
 })
 @Patch(':id/approve')
 approveListing(
@@ -83,6 +108,20 @@ return this.listingService.approveListing(id,admin.sub);
     description: 'Listing ID',
     format: 'uuid',
 })
+@ApiResponse({
+    status:200,
+    description:'Listing rejected successfully',
+})
+@ApiResponse({
+    status:400,
+    description:'Invalid listing status',
+    type:ErrorResponseDto,
+})
+@ApiResponse({
+    status:404,
+    description:'Listing not found',
+    type:ErrorResponseDto,
+})
 @Patch(':id/reject')
 rejectListing(
     @Param('id', ParseUUIDPipe) id: string,
@@ -97,6 +136,20 @@ rejectListing(
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
+})
+@ApiResponse({
+    status:200,
+    description:'Listing archived successfully',
+})
+@ApiResponse({
+    status:400,
+    description:'Only approved listings can be archived',
+    type:ErrorResponseDto,
+})
+@ApiResponse({
+    status:404,
+    description:'Listing not found',
+    type:ErrorResponseDto,
 })
 @Patch(':id/archive')
 archiveListing(
@@ -113,6 +166,15 @@ archiveListing(
     description: 'Listing ID',
     format: 'uuid',
 })
+@ApiResponse({
+    status:200,
+    description:'Feature status updated successfully',
+})
+@ApiResponse({
+    status:404,
+    description:'Listing not found',
+    type:ErrorResponseDto,
+})
 @Patch(':id/featured')
 featureListing(
     @Param('id', ParseUUIDPipe) id: string,) {
@@ -127,6 +189,15 @@ featureListing(
     name: 'id',
     description: 'Listing ID',
     format: 'uuid',
+})
+@ApiResponse({
+    status:200,
+    description:'Reservation status updated successfully',
+})
+@ApiResponse({
+    status:404,
+    description:'Listing not found',
+    type:ErrorResponseDto,
 })
 @Patch(':id/reserved')
 reserveListing(

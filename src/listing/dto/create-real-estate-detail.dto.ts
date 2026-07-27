@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import{
     IsString,
     IsNotEmpty,
@@ -87,6 +88,7 @@ export class CreateRealEstateDetailDto {
     @ApiPropertyOptional({
         example:32.7089
     })
+    @Type(() => Number)
     @IsOptional()
     @IsLatitude()
     latitude?: number;
@@ -94,6 +96,7 @@ export class CreateRealEstateDetailDto {
     @ApiPropertyOptional({
         example:36.5668
     })
+    @Type(() => Number)
     @IsOptional()
     @IsLongitude()
     longitude?: number;

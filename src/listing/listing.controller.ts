@@ -12,11 +12,13 @@ import {
     ApiOperation,
     ApiParam,
     ApiQuery,
+    ApiResponse,
     ApiTags,
 } from '@nestjs/swagger';
+import { ErrorResponseDto } from "src/common/dto/error-response.dto";
 
 @ApiTags('Listings')
-@ApiBearerAuth()
+@ApiBearerAuth('access-token')
 @Controller('listings')
 @UseGuards(AuthGuard('jwt'))
 export class ListingController {
@@ -33,6 +35,20 @@ export class ListingController {
     })
     @ApiBody({
         type: CreateListingDto,
+    })
+    @ApiResponse({
+        status:201,
+        description:'Listing created successfully',
+    })
+    @ApiResponse({
+        status:400,
+        description:'Invalid listing data',
+        type:ErrorResponseDto,
+    })
+    @ApiResponse({
+        status:404,
+        description:'Category or user not found',
+        type:ErrorResponseDto,
     })
     createListing(
         @CurrentUser() user: JwtPayload,
@@ -51,6 +67,10 @@ export class ListingController {
         summary: 'Get public listings',
         description: 'Returns approved listings with optional filters.',
     })
+    @ApiResponse({
+        status:200,
+        description:'Listings fetched successfully',
+    })
     getAllListings(
         @Query() query: GetListingsDto,
     ){
@@ -60,6 +80,10 @@ export class ListingController {
     @Get('mine')
     @ApiOperation({
         summary: 'Get my listings',
+    })
+    @ApiResponse({
+        status:200,
+        description:'User listings fetched successfully',
     })
     getMyListings(
         @CurrentUser() user: JwtPayload
@@ -74,6 +98,15 @@ export class ListingController {
     @ApiParam({
         name: 'id',
         format: 'uuid',
+    })
+    @ApiResponse({
+        status:200,
+        description:'Listing fetched successfully',
+    })
+    @ApiResponse({
+        status:404,
+        description:'Listing not found',
+        type:ErrorResponseDto,
     })
     getListingById(
         @Param('id', ParseUUIDPipe) id: string,
@@ -90,8 +123,19 @@ export class ListingController {
         name: 'id',
         format: 'uuid',
     })
-    @ApiBody({
-        type: UpdateListingDto,
+    @ApiResponse({
+        status:200,
+        description:'Listing updated successfully and submitted for review',
+    })
+    @ApiResponse({
+        status:400,
+        description:'Listing cannot be updated',
+        type:ErrorResponseDto,
+    })
+    @ApiResponse({
+        status:404,
+        description:'Listing not found',
+        type:ErrorResponseDto,
     })
     updateListing(
         @Param('id', ParseUUIDPipe) id: string,
@@ -113,6 +157,15 @@ export class ListingController {
         name: 'id',
         format: 'uuid',
     })
+    @ApiResponse({
+        status:200,
+        description:'Listing submitted successfully',
+    })
+    @ApiResponse({
+        status:400,
+        description:'Listing cannot be submitted',
+        type:ErrorResponseDto,
+    })
     submitListing(
         @Param('id', ParseUUIDPipe) id: string,
         @CurrentUser() user: JwtPayload,
@@ -130,6 +183,15 @@ export class ListingController {
     @ApiParam({
         name: 'id',
         format: 'uuid',
+    })
+    @ApiResponse({
+        status:200,
+        description:'Listing deleted successfully',
+    })
+    @ApiResponse({
+        status:404,
+        description:'Listing not found',
+        type:ErrorResponseDto,
     })
     deleteListing(
         @Param('id', ParseUUIDPipe) id: string,

@@ -11,17 +11,6 @@ private supabase;
 
 
 constructor(){
-
-    console.log(
-    "SUPABASE URL:",
-    process.env.SUPABASE_URL
-    );
-    
-    console.log(
-    "SUPABASE KEY:",
-    process.env.SUPABASE_KEY ? "FOUND" : "MISSING"
-    );
-    
     this.supabase = createClient(
     process.env.SUPABASE_URL!,
     process.env.SUPABASE_KEY!,
