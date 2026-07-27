@@ -65,7 +65,8 @@ export class CreateRealEstateDetailDto {
 
 
     @ApiProperty({
-        example:'Al-Mazraa'
+        example:'As-Suwayda',
+
     })
     @IsString()
     @IsNotEmpty()

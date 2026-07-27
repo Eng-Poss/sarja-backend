@@ -72,8 +72,7 @@ export class CreateCarDetailDto {
     mechanicalCondition: MechanicalCondition;
 
     @ApiPropertyOptional({
-        example:'Engine replaced',
-        description:'Details about replaced or used parts'
+    description:'Details about replaced or used parts if applicable'
     })
     @IsOptional()
     @IsString()
