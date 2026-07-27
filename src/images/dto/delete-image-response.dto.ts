@@ -3,15 +3,16 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class DeleteImageResponseDto {
 
-@ApiProperty({
-    example:'Image deleted successfully'
+    @ApiProperty({
+        example: 'Image deleted successfully',
     })
-    message:string;
+    message: string;
 
 
     @ApiProperty({
-    example:{}
+        example: {},
+        type: Object,
     })
-    data:{};
+    data: object;
 
-    }
+}

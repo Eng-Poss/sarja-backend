@@ -43,17 +43,16 @@ async function bootstrap() {
     'access-token',
   )
   .build();
-
-//   const document = SwaggerModule.createDocument(
-//     app,
-//     config,
-//   );
-
-// SwaggerModule.setup(
-//   'api/docs',
-//   app,
-//   document,
-// );
+  const document = SwaggerModule.createDocument(
+    app,
+    config,
+  );
+  
+  SwaggerModule.setup(
+    'api/docs',
+    app,
+    document,
+  );
 
 console.log('Starting server...');
   await app.listen(process.env.PORT ?? 3000);
