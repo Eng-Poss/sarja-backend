@@ -1,39 +1,33 @@
-import { PrismaClient } from '@prisma/client';
+    import { PrismaClient } from '@prisma/client';
+    import { PrismaPg } from '@prisma/adapter-pg';
 import { seedCategories } from './seed/categories.seed';
 import { seedOwnershipStatuses } from './seed/ownership-status.seed';
 import { seedUsers } from './seed/users.seed';
 
 
-const prisma = new PrismaClient();
+    const adapter = new PrismaPg({
+    connectionString: process.env.DATABASE_URL!,
+    });
 
 
-async function main() {
+    const prisma = new PrismaClient({
+    adapter,
+    });
 
-    console.log('Starting seed...');
-
-
+    async function main() {
     await seedUsers(prisma);
+    await seedCategories(prisma);
 
     await seedOwnershipStatuses(prisma);
 
-    await seedCategories(prisma);
+    console.log('Database seeded successfully');
+
+    }
 
 
-    console.log('Seed completed');
-
-}
-
-
-main()
-.catch((error)=>{
-
+    main()
+    .catch((error) => {
     console.error(error);
-
-    process.exit(1);
-
-})
-.finally(async()=>{
-
-    await prisma.$disconnect();
-
+    process.exit(1); })
+    .finally(async () => {await prisma.$disconnect();
     });
