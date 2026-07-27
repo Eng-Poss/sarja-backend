@@ -1,37 +1,118 @@
-import { PrismaClient, UserRole } from "@prisma/client";
-import * as bcrypt from "bcrypt";
+import { PrismaClient, UserRole, UserStatus } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
-export async function seedUsers(prisma: PrismaClient) {
+export async function seedUsers(
+    prisma: PrismaClient
+) {
 
-    const password = await bcrypt.hash("Password123",10);
 
-    await prisma.user.upsert({
-        where:{ phone:"0999999998"},
-        update:{},
-        create:{
-            firstName:"rama",
-            middleName:"",
-            lastName:"naem",
-            phone:"0999999998",
-            location:"Suwayda",
-            password,
-            role:UserRole.user,
-        }
-    });
+const password = await bcrypt.hash(
+    'Admin12345',
+    10
+);
 
-    await prisma.user.upsert({
-        where:{ phone:"0999999997"},
-        update:{},
-        create:{
-            firstName:"lara",
-            middleName:"",
-            lastName:"kheer",
-            phone:"0999999997",
-            location:"Suwayda",
-            password,
-            role:UserRole.user,
-        }
-    });
 
-    console.log("Users created");
+await prisma.user.upsert({
+
+where:{
+    email:'admin@sarja.com'
+},
+
+update:{},
+
+create:{
+
+    firstName:'Admin',
+
+    middleName:'',
+
+    lastName:'Sarja',
+
+    phone:'0999999999',
+
+    location:'Suwayda',
+
+    email:'admin@sarja.com',
+
+    password,
+
+    role:UserRole.admin,
+
+    status:UserStatus.active,
+
+}
+
+});
+
+
+
+await prisma.user.upsert({
+
+where:{
+    email:'user1@sarja.com'
+},
+
+update:{},
+
+create:{
+
+    firstName:'Ahmad',
+
+    middleName:'Ali',
+
+    lastName:'Hassan',
+
+    phone:'0999999998',
+
+    location:'Suwayda',
+
+    email:'user1@sarja.com',
+
+    password,
+
+    role:UserRole.user,
+
+    status:UserStatus.active,
+
+}
+
+});
+
+
+
+await prisma.user.upsert({
+
+where:{
+    email:'user2@sarja.com'
+},
+
+update:{},
+
+create:{
+
+    firstName:'Omar',
+
+    middleName:'Mohamed',
+
+    lastName:'Saleh',
+
+    phone:'0999999997',
+
+    location:'Shahba',
+
+    email:'user2@sarja.com',
+
+    password,
+
+    role:UserRole.user,
+
+    status:UserStatus.active,
+
+}
+
+});
+
+
+console.log('Users seeded');
+
 }
