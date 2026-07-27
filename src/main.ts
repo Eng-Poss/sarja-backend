@@ -50,18 +50,17 @@ const document = SwaggerModule.createDocument(
       ignoreGlobalPrefix: false,
   },
 );
-
-
-// Remove schemas section from Swagger UI
-if (document.components) {
-  delete document.components.schemas;
-}
-
-
-SwaggerModule.setup(
+  SwaggerModule.setup(
   'api/docs',
   app,
   document,
+  {
+      customCss: `
+          .models {
+              display: none !important;
+          }
+      `,
+  },
 );
 console.log('Starting server...');
   await app.listen(process.env.PORT ?? 3000);
