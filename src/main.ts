@@ -26,34 +26,43 @@ async function bootstrap() {
   app.useStaticAssets(join(process.cwd(), 'uploads'),{
     prefix:'/uploads/',
   });
-
-
-  const config = new DocumentBuilder()
+const config = new DocumentBuilder()
   .setTitle('Sarja API')
   .setDescription(
-    'Real Estate and Cars Marketplace API'
+      'Real Estate and Cars Marketplace API',
   )
   .setVersion('1.0')
   .addBearerAuth(
-    {
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
-    },
-    'access-token',
+      {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+      },
+      'access-token',
   )
   .build();
-  const document = SwaggerModule.createDocument(
-    app,
-    config,
-  );
-  
-  SwaggerModule.setup(
-    'api/docs',
-    app,
-    document,
-  );
 
+
+const document = SwaggerModule.createDocument(
+  app,
+  config,
+  {
+      ignoreGlobalPrefix: false,
+  },
+);
+
+
+// Remove schemas section from Swagger UI
+if (document.components) {
+  delete document.components.schemas;
+}
+
+
+SwaggerModule.setup(
+  'api/docs',
+  app,
+  document,
+);
 console.log('Starting server...');
   await app.listen(process.env.PORT ?? 3000);
 
