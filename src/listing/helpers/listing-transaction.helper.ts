@@ -48,7 +48,13 @@ export class ListingTransactionHelper{
             return {
                 message: 'Listing created successfully',
                 data:{
-                    listing
+                    listing: {
+                        id: listing.id,
+                        title: listing.title,
+                        description: listing.description,
+                        price: listing.price,
+                        status: listing.status,
+                    }
                 }
             }
             });
@@ -144,9 +150,17 @@ export class ListingTransactionHelper{
             }
     
             return {
-                message:"Listing updated successfully and submitted for review",
+                message: "Listing updated successfully and submitted for review",
                 data: {
-                    listing: updatedListing,
+                    listing: {
+                        id: updatedListing.id,
+                        title: updatedListing.title,
+                        description: updatedListing.description,
+                        price: updatedListing.price,
+                        listingType: updatedListing.listingType,
+                        status: updatedListing.status,
+                        categoryId: updatedListing.categoryId,
+                    },
                 },
             };
         });
