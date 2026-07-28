@@ -6,6 +6,8 @@ import {
     Query,
     Param,
     ParseUUIDPipe,
+    Logger,
+    Req
 } from "@nestjs/common";
 
 import { AuthGuard } from "@nestjs/passport";
@@ -71,6 +73,8 @@ import {
 })
 
 export class AdminListingController {
+    private readonly logger = new Logger(AdminListingController.name);
+
 
 constructor(
     private readonly listingService: ListingService,
@@ -386,12 +390,13 @@ approveListing(
     @Param("id",ParseUUIDPipe) id:string,
 
     @CurrentUser() admin:JwtPayload,
+    @Req() req: any
 ){
 
-    return this.listingService.approveListing(
-        id,
-        admin.sub,
-    );
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+    this.logger.warn(`APPROVE | Admin: ${admin.sub} | Listing: ${id} | IP: ${ip}`);
+    
+    return this.listingService.approveListing(id, admin.sub);
 
 }
 // =====================================================
@@ -459,8 +464,12 @@ approveListing(
 
 rejectListing(
     @Param("id",ParseUUIDPipe) id:string,
+    @Req() req: any
 ){
 
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+    this.logger.warn(`REJECT | Listing: ${id} | IP: ${ip}`);
+    
     return this.listingService.rejectListing(id);
 
 }
@@ -532,8 +541,12 @@ rejectListing(
 
 archiveListing(
     @Param("id",ParseUUIDPipe) id:string,
+    @Req() req: any
 ){
 
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+    this.logger.warn(`ARCHIVE | Listing: ${id} | IP: ${ip}`);
+    
     return this.listingService.archiveListing(id);
 
 }
@@ -591,8 +604,12 @@ archiveListing(
 
 featureListing(
     @Param("id",ParseUUIDPipe) id:string,
+    @Req() req: any
 ){
 
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+    this.logger.warn(`FEATURE | Listing: ${id} | IP: ${ip}`);
+    
     return this.listingService.featureListing(id);
 
 }
@@ -669,8 +686,12 @@ featureListing(
 
 reserveListing(
     @Param("id",ParseUUIDPipe) id:string,
+    @Req() req: any
 ){
 
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+    this.logger.warn(`RESERVE |  Listing: ${id} | IP: ${ip}`);
+    
     return this.listingService.reserveListing(id);
 
 }
