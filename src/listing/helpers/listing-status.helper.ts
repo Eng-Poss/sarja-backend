@@ -53,7 +53,7 @@ constructor(
             }
         }
     
-        async approveListing(id:string, officeId:string,){
+        async approveListing(id:string){
             const listing = await this.prisma.listing.findUnique({
                 where:{
                     id,
@@ -75,7 +75,7 @@ constructor(
                 },
                 data:{
                     status :ListingStatus.approved,
-                    officeId,
+                
                 }
             });
             return{

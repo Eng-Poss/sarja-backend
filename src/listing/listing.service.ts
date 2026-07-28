@@ -490,22 +490,10 @@ export class ListingService {
     }
     async approveListing(id: string, userId: string) {
 
-        const office = await this.prisma.office.findUnique({
-            where: {
-                userId: userId,
-            },
-        });
-    
-        if (!office) {
-            throw new NotFoundException({
-                code: ErrorCode.OFFICE_NOT_FOUND,
-                message: "Admin office not found",
-            });
-        }
+
     
         return this.statusHelper.approveListing(
             id,
-            office.id,
         );
     } 
     async rejectListing(id: string) {
