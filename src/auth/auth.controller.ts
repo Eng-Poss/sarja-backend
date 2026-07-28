@@ -107,7 +107,7 @@ export class AuthController {
                         total: 2,
                         pending: 2,
                         approved: 0,
-                        rejected: 0,
+                        featured: 0,
                         archived: 0
                     }
                 }
