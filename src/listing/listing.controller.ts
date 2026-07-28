@@ -26,6 +26,7 @@ import {
     ApiBody,
     ApiOperation,
     ApiParam,
+    ApiQuery,
     ApiResponse,
     ApiTags,
     } from "@nestjs/swagger";
@@ -252,7 +253,58 @@ import {
 // GET LISTING BY ID
 // =====================================================
 
+// =====================================================
+// GET REAL ESTATE LISTINGS
+// =====================================================
 
+@Get('real-estate')
+@ApiOperation({
+    summary: 'Get real estate listings',
+    description: 'Returns approved real estate listings.',
+  })
+  @ApiQuery({ name: 'region', required: false, example: 'Swaida' })
+  @ApiQuery({ name: 'village', required: false, example: 'Salkhad' })
+  @ApiQuery({ name: 'minArea', required: false, example: 100 })
+  @ApiQuery({ name: 'maxArea', required: false, example: 500 })
+  @ApiQuery({ name: 'ownershipId', required: false, example: 'fdfac0e4-6472-4774-ab7f-7ff85511ea8a' })
+  @ApiQuery({ name: 'listingType', required: false, example: 'buy' })
+  @ApiQuery({ name: 'minPrice', required: false, example: 20000 })
+  @ApiQuery({ name: 'maxPrice', required: false, example: 150000 })
+  @ApiQuery({ name: 'search', required: false, example: 'villa' })
+  @ApiResponse({
+    status: 200,
+    description: 'Real estate listings fetched successfully',
+  })
+getRealEstateListings(@Query() query: GetListingsDto) {
+  return this.listingService.getRealEstateListings(query);
+}
+
+// =====================================================
+// GET CAR LISTINGS
+// =====================================================
+
+@Get('cars')
+@ApiOperation({
+    summary: 'Get car listings',
+    description: 'Returns approved car listings. ',
+  })
+  @ApiQuery({ name: 'company', required: false, example: 'Toyota' })
+  @ApiQuery({ name: 'model', required: false, example: 'Corolla' })
+  @ApiQuery({ name: 'minYear', required: false, example: 2018 })
+  @ApiQuery({ name: 'maxYear', required: false, example: 2025 })
+  @ApiQuery({ name: 'minPrice', required: false, example: 10000 })
+  @ApiQuery({ name: 'maxPrice', required: false, example: 30000 })
+  @ApiQuery({ name: 'transmission', required: false, example: 'automatic' })
+  @ApiQuery({ name: 'registrationType', required: false, example: 'old' })
+  @ApiQuery({ name: 'mechanicalCondition', required: false, example: 'clean' })
+  @ApiQuery({ name: 'search', required: false, example: 'Corolla' })
+  @ApiResponse({
+    status: 200,
+    description: 'Car listings fetched successfully',
+  })
+getCarListings(@Query() query: GetListingsDto) {
+  return this.listingService.getCarListings(query);
+}
 @Get(":id")
 @ApiOperation({
 summary:"Get listing by ID",

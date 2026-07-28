@@ -115,6 +115,19 @@ export class ListingService {
         return this.transactionHelper.deleteListingTransaction(listing);
 
     }
+    async getRealEstateListings(query: GetListingsDto) {
+        return this.getAllListings({
+          ...query,
+          categoryType: 'real_estate',
+        } as any);
+      }
+      
+      async getCarListings(query: GetListingsDto) {
+        return this.getAllListings({
+          ...query,
+          categoryType: 'car',
+        } as any);
+      }
 
     async getMyListings(userId: string) {
 

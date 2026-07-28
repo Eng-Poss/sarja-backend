@@ -215,4 +215,9 @@ export class GetListingsDto {
     @IsEnum(RegistrationType)
     registrationType?: RegistrationType;
 
+
+    @IsOptional()
+    @IsString()
+    categoryType?: string;
+
 }
