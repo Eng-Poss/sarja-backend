@@ -1,4 +1,4 @@
-import { Body ,Controller, Post } from '@nestjs/common';
+import { Body ,Controller, Post ,Logger,Req} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/Register.dto';   
 import { LoginDto } from './dto/Login.dto';
@@ -9,6 +9,8 @@ import { ApiOperation, ApiResponse, ApiTags,ApiBody } from '@nestjs/swagger';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
+    private readonly logger = new Logger(AuthController.name);
+
     constructor(
         private readonly authService: AuthService,
     ){}
@@ -63,8 +65,13 @@ export class AuthController {
             }
         }
     })
-    register(@Body() dto: RegisterDto){
-        return this.authService.register(dto);
+    async register(@Body() dto: RegisterDto,@Req() req: any){
+        const result = await this.authService.register(dto);
+        
+        const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+        this.logger.log(` NEW USER REGISTERED | ID: ${result.data.user.id} | Phone: ${dto.phone} | IP: ${ip}`);
+        
+        return result;
     }
 
     @Post('login')
@@ -110,8 +117,17 @@ export class AuthController {
             }
         }
     })
-    login(@Body() dto: LoginDto){
-        return this.authService.login(dto);
+    async login(@Body() dto: LoginDto,@Req() req: any){
+        const result = await this.authService.login(dto);
+        
+        const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+        const userAgent = req.headers['user-agent'] || 'Unknown Device';
+        const userId = result.data?.user?.id || 'unknown';
+        const identifier = (dto as any).email || (dto as any).phone || 'unknown';
+        
+        this.logger.log(`LOGIN SUCCESS | User ID: ${userId} | Identifier: ${identifier} | IP: ${ip} | Agent: ${userAgent}`);
+        
+        return result;
     }   
     
 }
