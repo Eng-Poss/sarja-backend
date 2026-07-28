@@ -99,7 +99,7 @@ export class AuthService {
 
         const{ password, ...safeUser} = user;
 
-        let dashboard: { total: number; pending: number; approved: number; rejected: number; archived: number } | null = null;
+        let dashboard: { total: number; pending: number; approved: number; featured: number; archived: number } | null = null;
 
         if(user.role === 'admin'){
             const counts = await this.prisma.listing.groupBy({
@@ -107,18 +107,20 @@ export class AuthService {
                 _count: {status:true}
             })
 
+            const featuredCount = await this.prisma.listing.count({
+                where: { isFeatured: true },
+            });
             const state = {
                 total: 0,
                 pending: 0,
                 approved: 0,
-                rejected: 0,
+                featured: featuredCount,
                 archived: 0,
             }
 
             counts.forEach((item)=>{
                     if(item.status === 'pending') state.pending = item._count.status;
                     else if (item.status === 'approved') state.approved = item._count.status;
-                    else if (item.status === 'rejected') state.rejected = item._count.status;
                     else if (item.status === 'archived') state.archived = item._count.status;
 
                     state.total +=item._count.status;
