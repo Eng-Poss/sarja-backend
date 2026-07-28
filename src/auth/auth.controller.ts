@@ -53,7 +53,7 @@ export class AuthController {
         }
     })
     @ApiResponse({
-        status: 201,
+        status: 200,
         description: 'Just Admin',
         schema: {
             example: {
