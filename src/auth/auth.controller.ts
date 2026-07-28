@@ -52,33 +52,7 @@ export class AuthController {
             }
         }
     })
-    @ApiResponse({
-        status: 200,
-        description: 'Just Admin',
-        schema: {
-            example: {
-                message: "Login successful",
-                data: {
-                    user: {
-                        id: "7b2f5e9a-xxxx",
-                        firstName: "Admin",
-                        lastName: "Sarja",
-                        phone: "0999999999",
-                        role: "admin" 
-                    },
-                    accessToken: "jwt_token_here",
-                    
-                    dashboardStats: {
-                        total: 2,
-                        pending: 2,
-                        approved: 0,
-                        rejected: 0,
-                        archived: 0
-                    }
-                }
-            }
-        }
-    })
+
     @ApiResponse({
         status:409,
         description:'Email or phone already exists',
@@ -113,6 +87,33 @@ export class AuthController {
             }
         }
     })
+    @ApiResponse({
+        status: 200,
+        description: 'Just Admin',
+        schema: {
+            example: {
+                message: "Login successful",
+                data: {
+                    user: {
+                        id: "7b2f5e9a-xxxx",
+                        firstName: "Admin",
+                        lastName: "Sarja",
+                        phone: "0999999999",
+                        role: "admin" 
+                    },
+                    accessToken: "jwt_token_here",
+                    
+                    dashboardStats: {
+                        total: 2,
+                        pending: 2,
+                        approved: 0,
+                        rejected: 0,
+                        archived: 0
+                    }
+                }
+            }
+        }
+    })  
     @ApiResponse({
         status:200,
         description:'Login successful',
