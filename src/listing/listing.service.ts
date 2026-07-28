@@ -198,9 +198,10 @@ export class ListingService {
         return {
             message:"User listings fetched successfully",
             data: {
-                listings: listings.map((listing) =>
-                    this.addThumbnail(listing)
-                ),
+                listings: listings.map((listing) => ({
+                    ...listing,
+                    thumbnail: listing.images?.[0]?.imageUrl || null,
+                })),
             },
         };
     }
