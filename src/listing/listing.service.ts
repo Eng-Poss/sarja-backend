@@ -118,37 +118,49 @@ export class ListingService {
     async getAdminListingsByType(
         type: 'real_estate' | 'car',
         query: GetAdminListingsDto,
-      ) {
-        return this.prisma.listing.findMany({
-          where: {
-            category: {
-              type,
+    ) {
+        const listings = await this.prisma.listing.findMany({
+            where: {
+                category: {
+                    type,
+                },
+                ...(query.status && { status: query.status }),
+                ...(query.search && {
+                    OR: [
+                        { title: { contains: query.search, mode: 'insensitive' } },
+                        { description: { contains: query.search, mode: 'insensitive' } },
+                    ],
+                }),
             },
-            ...(query.status && { status: query.status }),
-            ...(query.search && {
-              OR: [
-                { title: { contains: query.search, mode: 'insensitive' } },
-                { description: { contains: query.search, mode: 'insensitive' } },
-              ],
-            }),
-          },
-          include: {
-            category: true,
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
-              },
+            include: {
+                category: true,
+                user: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        phone: true,
+                    },
+                },
+                images: {
+                    orderBy: {
+                        orderIndex: 'asc',
+                    },
+                    take: 1, 
+                },
             },
-            images: true,
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
+            orderBy: {
+                createdAt: 'desc',
+            },
         });
-      }
+
+        return {
+            message: "Listings fetched successfully",
+            data: {
+                listings: listings.map((listing) => this.addThumbnail(listing)),
+            },
+        };
+    }
     async getRealEstateListings(query: GetListingsDto) {
         return this.getAllListings({
           ...query,
@@ -228,10 +240,13 @@ export class ListingService {
                 message: "Listing not found",
             });
         }
-    
+        const listingWithThumbnail = {
+            ...listing,
+            thumbnail: listing.images?.[0]?.imageUrl || null,
+        };
         return {
             data: {
-                listing: this.addThumbnail(listing),
+                listing: listingWithThumbnail,
             },
         };
     }
@@ -407,6 +422,7 @@ export class ListingService {
                         orderBy: {
                             orderIndex: 'asc',
                         },
+                        take: 1,
                     },
     
                     category: true,
@@ -507,93 +523,99 @@ export class ListingService {
     async getAdminListings(query: GetAdminListingsDto) {
         const where: Prisma.ListingWhereInput = {};
 
-
         if (query.status) {
             where.status = query.status;
         }
-
 
         if (query.isFeatured !== undefined) {
             where.isFeatured = query.isFeatured === 'true';
         }
 
-
         if (query.isReserved !== undefined) {
             where.isReserved = query.isReserved === 'true';
         }
 
-
         if (query.search) {
-
             where.OR = [
                 {
-                    title:{
+                    title: {
                         contains: query.search,
-                        mode:'insensitive'
-                    }
+                        mode: 'insensitive',
+                    },
                 },
                 {
-                    description:{
+                    description: {
                         contains: query.search,
-                        mode:'insensitive'
-                    }
-                }
+                        mode: 'insensitive',
+                    },
+                },
             ];
-
         }
+
         const listings = await this.prisma.listing.findMany({
             where,
             include: {
-                user:{
-                    select:{
-                        id:true,
-                        firstName:true,
-                        middleName:true,
-                        lastName:true,
-                        phone:true,
-                        location:true,
-                        role:true,
-                        status:true
-                    }
+                user: {
+                    select: {
+                        id: true,
+                        firstName: true,
+                        middleName: true,
+                        lastName: true,
+                        phone: true,
+                        location: true,
+                        role: true,
+                        status: true,
+                    },
                 },
                 category: true,
                 images: {
                     orderBy: {
                         orderIndex: 'asc',
                     },
+                    take: 1, 
                 },
-                carDetail:{
-                    include:{
-                        parts:true
-                    }
+                carDetail: {
+                    include: {
+                        parts: true,
+                    },
                 },
-                realEstateDetail:true
+                realEstateDetail: true,
             },
             orderBy: {
                 createdAt: 'desc',
             },
         });
-    
+
         return {
+            message: "Listings fetched successfully",
             data: {
-                listings,
+                listings: listings.map((listing) => this.addThumbnail(listing)),
             },
         };
     }
 
-    private addThumbnail(listing: any) {
+    // private addThumbnail(listing: any) {
 
-        return {
-            ...listing,
+        
+    //     return {
+    //         ...listing,
     
-            thumbnail:
-                listing.images?.length > 0
-                    ? [...listing.images]
-                        .sort(
-                            (a,b)=>a.orderIndex-b.orderIndex
-                        )[0]
-                        .imageUrl
-                    : null,
+    //         thumbnail:
+    //             listing.images?.length > 0
+    //                 ? [...listing.images]
+    //                     .sort(
+    //                         (a,b)=>a.orderIndex-b.orderIndex
+    //                     )[0]
+    //                     .imageUrl
+    //                 : null,
+    //     };
+    // }
+    private addThumbnail(listing: any) {
+        const { images, ...restOfListing } = listing;
+        
+        return {
+            ...restOfListing,
+            thumbnail: images?.[0]?.imageUrl || null,
         };
     }
 }

@@ -143,6 +143,8 @@ constructor(
 
                         isReserved:false,
 
+                        thumbnail: "https://example.com/image.jpg",
+
                         user:{
                             id:"user-uuid",
                             firstName:"Ahmad",
@@ -152,7 +154,8 @@ constructor(
 
                         category:{
                             id:"c3acb59f-edcb-4473-b2e0-bd7de49bb4be",
-                            name:"Apartment"
+                            name:"Apartment",
+                            type: "real_estate"
                         },
 
                         createdAt:"2026-07-27T10:00:00.000Z"
@@ -191,8 +194,6 @@ getAllListings(
 @Get('real-estate')
 @ApiOperation({
   summary: 'Get real estate listings for admin',
-  description:
-    'Returns all real estate listings for administration including pending, approved, rejected and archived listings.',
 })
 @ApiQuery({
   name: 'status',
@@ -219,6 +220,7 @@ getAllListings(
             title: 'Apartment for sale',
             listingType: 'buy',
             status: 'pending',
+            thumbnail: 'https://example.com/image.jpg',
             category: {
               id: 'c3acb59f-edcb-4473-b2e0-bd7de49bb4be',
               name: 'Apartment',
@@ -257,8 +259,6 @@ getAdminRealEstateListings(@Query() query: GetAdminListingsDto) {
 @Get('cars')
 @ApiOperation({
   summary: 'Get car listings for admin',
-  description:
-    'Returns all car listings for administration including pending, approved, rejected and archived listings.',
 })
 @ApiQuery({
   name: 'status',
@@ -285,6 +285,7 @@ getAdminRealEstateListings(@Query() query: GetAdminListingsDto) {
             title: '2019 Toyota Corolla',
             listingType: 'buy',
             status: 'pending',
+            thumbnail: 'https://example.com/car.jpg',
             category: {
               id: 'ed281bae-9f7c-4f25-8ff7-10ed8b79fcb0',
               name: 'Toyota',
