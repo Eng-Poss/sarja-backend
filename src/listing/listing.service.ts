@@ -115,6 +115,40 @@ export class ListingService {
         return this.transactionHelper.deleteListingTransaction(listing);
 
     }
+    async getAdminListingsByType(
+        type: 'real_estate' | 'car',
+        query: GetAdminListingsDto,
+      ) {
+        return this.prisma.listing.findMany({
+          where: {
+            category: {
+              type,
+            },
+            ...(query.status && { status: query.status }),
+            ...(query.search && {
+              OR: [
+                { title: { contains: query.search, mode: 'insensitive' } },
+                { description: { contains: query.search, mode: 'insensitive' } },
+              ],
+            }),
+          },
+          include: {
+            category: true,
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+              },
+            },
+            images: true,
+          },
+          orderBy: {
+            createdAt: 'desc',
+          },
+        });
+      }
     async getRealEstateListings(query: GetListingsDto) {
         return this.getAllListings({
           ...query,
@@ -207,7 +241,7 @@ export class ListingService {
     
         // حالياً نعرض فقط الإعلانات المقبولة
         where.status = ListingStatus.approved;
-
+        
         if (
             dto.ownershipId ||
             dto.minArea ||

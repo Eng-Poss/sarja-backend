@@ -184,6 +184,137 @@ getAllListings(
     return this.listingService.getAdminListings(query);
 
 }
+// =====================================================
+// GET REAL ESTATE LISTINGS FOR ADMIN
+// =====================================================
+
+@Get('real-estate')
+@ApiOperation({
+  summary: 'Get real estate listings for admin',
+  description:
+    'Returns all real estate listings for administration including pending, approved, rejected and archived listings.',
+})
+@ApiQuery({
+  name: 'status',
+  required: false,
+  enum: ListingStatus,
+  description: 'Filter listings by status',
+})
+@ApiQuery({
+  name: 'search',
+  required: false,
+  type: String,
+  description: 'Search by listing title or description',
+})
+@ApiResponse({
+  status: 200,
+  description: 'Real estate listings fetched successfully',
+  schema: {
+    example: {
+      message: 'Real estate listings fetched successfully',
+      data: {
+        listings: [
+          {
+            id: '850a3681-9c21-4f05-a097-1b7cd9c21299',
+            title: 'Apartment for sale',
+            listingType: 'buy',
+            status: 'pending',
+            category: {
+              id: 'c3acb59f-edcb-4473-b2e0-bd7de49bb4be',
+              name: 'Apartment',
+              type: 'real_estate',
+            },
+          },
+        ],
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 400,
+  description: 'Invalid query parameters',
+  schema: {
+    example: {
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid filter parameters',
+        statusCode: 400,
+      },
+    },
+  },
+})
+getAdminRealEstateListings(@Query() query: GetAdminListingsDto) {
+  return this.listingService.getAdminListingsByType(
+    'real_estate',
+    query,
+  );
+}
+
+// =====================================================
+// GET CAR LISTINGS FOR ADMIN
+// =====================================================
+
+@Get('cars')
+@ApiOperation({
+  summary: 'Get car listings for admin',
+  description:
+    'Returns all car listings for administration including pending, approved, rejected and archived listings.',
+})
+@ApiQuery({
+  name: 'status',
+  required: false,
+  enum: ListingStatus,
+  description: 'Filter listings by status',
+})
+@ApiQuery({
+  name: 'search',
+  required: false,
+  type: String,
+  description: 'Search by listing title or description',
+})
+@ApiResponse({
+  status: 200,
+  description: 'Car listings fetched successfully',
+  schema: {
+    example: {
+      message: 'Car listings fetched successfully',
+      data: {
+        listings: [
+          {
+            id: 'a4318a57-341f-45e1-8c98-12941bb54ae7',
+            title: '2019 Toyota Corolla',
+            listingType: 'buy',
+            status: 'pending',
+            category: {
+              id: 'ed281bae-9f7c-4f25-8ff7-10ed8b79fcb0',
+              name: 'Toyota',
+              type: 'car',
+            },
+          },
+        ],
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 400,
+  description: 'Invalid query parameters',
+  schema: {
+    example: {
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid filter parameters',
+        statusCode: 400,
+      },
+    },
+  },
+})
+getAdminCarListings(@Query() query: GetAdminListingsDto) {
+  return this.listingService.getAdminListingsByType(
+    'car',
+    query,
+  );
+}
 
 
 
