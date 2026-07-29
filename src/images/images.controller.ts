@@ -119,37 +119,50 @@ import { UpdateImageOrderDto } from './dto/update-image-order.dto';
         );
     
         }
-    
-        @Patch('order')
+        @Patch('update-all')
+        @UseInterceptors(FilesInterceptor('images', 20)) // يقبل حتى 20 ملفاً تحت اسم الحقل 'images'
         @ApiOperation({
-            summary: 'Update images order',
-            description: 'Allows the owner to reorder listing images (e.g., to change the main thumbnail). Provide an array of image IDs in the new desired order.',
+            summary: 'Replace all listing images',
+            description: 'Deletes all existing images and uploads new ones. Max 20 images.',
         })
         @ApiParam({ name: 'listingId', format: 'uuid', description: 'Listing UUID' })
-        @ApiBody({ type: UpdateImageOrderDto })
+        @ApiConsumes('multipart/form-data')
+        @ApiBody({
+            schema: {
+                type: 'object',
+                properties: {
+                    images: {
+                        type: 'array',
+                        items: {
+                            type: 'string',
+                            format: 'binary',
+                        },
+                    },
+                },
+            },
+        })
         @ApiResponse({
             status: 200,
-            description: 'Images order updated successfully',
+            description: 'Images replaced successfully',
             schema: {
                 example: {
-                    message: 'Images order updated successfully',
+                    message: 'Images updated successfully',
                     data: {
                         images: [
-                            { id: 'img-uuid-2', imageUrl: 'https://...', orderIndex: 0 },
-                            { id: 'img-uuid-1', imageUrl: 'https://...', orderIndex: 1 },
+                            { id: 'new-img-uuid-1', imageUrl: 'https://...', orderIndex: 0 },
+                            { id: 'new-img-uuid-2', imageUrl: 'https://...', orderIndex: 1 },
                         ],
                     },
                 },
             },
         })
-        async updateImageOrder(
+        async updateImages(
             @Param('listingId') listingId: string,
             @CurrentUser() user: JwtPayload,
-            @Body() dto: UpdateImageOrderDto,
+            @UploadedFiles() files: Express.Multer.File[],
         ) {
-            return this.imagesService.updateImageOrder(listingId, user.sub, dto.imageIds);
+            return this.imagesService.updateImages(listingId, user.sub, files);
         }
-    
     
     
         @Delete(':imageId')

@@ -103,12 +103,29 @@ constructor(
         }
     
     
-}    async updateImageOrder(
+}
+async updateImages(
     listingId: string,
     userId: string,
-    imageIds: string[],
+    files: Express.Multer.File[],
 ) {
-    // 1. التحقق من وجود الإعلان وامتلاكه للمستخدم
+    // 1. التحقق من وجود ملفات جديدة
+    if (!files || files.length === 0) {
+        throw new BadRequestException({
+            code: ErrorCode.NO_IMAGES_UPLOADED,
+            message: 'No images provided to update',
+        });
+    }
+
+    // 2. التحقق من الحد الأقصى للصور (استبدال كلي، لذا نتحقق أن الجديد لا يتجاوز 20)
+    if (files.length > 20) {
+        throw new BadRequestException({
+            code: ErrorCode.MAX_IMAGES_REACHED,
+            message: 'Maximum number of images is 20',
+        });
+    }
+
+    // 3. جلب الإعلان والصور الحالية
     const listing = await this.prisma.listing.findUnique({
         where: { id: listingId },
         include: { images: true },
@@ -135,37 +152,43 @@ constructor(
         });
     }
 
-    // 2. التحقق من صحة البيانات المدخلة
-    if (imageIds.length !== listing.images.length) {
-        throw new BadRequestException({
-            code: ErrorCode.VALIDATION_ERROR,
-            message: 'The number of image IDs must match the total number of images in the listing',
-        });
-    }
+    // حفظ روابط الصور القديمة لحذفها من Supabase لاحقاً
+    const oldImageUrls = listing.images.map((img) => img.imageUrl);
 
-    const existingImageIds = listing.images.map((img) => img.id);
-    const isValidImages = imageIds.every((id) => existingImageIds.includes(id));
+    // 4. رفع الصور الجديدة إلى Supabase Storage
+    const newImageUrls = await Promise.all(
+        files.map((file) => this.storageService.uploadImage(file))
+    );
 
-    if (!isValidImages) {
-        throw new BadRequestException({
-            code: ErrorCode.VALIDATION_ERROR,
-            message: 'One or more image IDs do not belong to this listing',
-        });
-    }
+    const newImagesData = newImageUrls.map((url, index) => ({
+        listingId,
+        imageUrl: url,
+        orderIndex: index, // نبدأ الترتيب من 0 للصورة الجديدة الأولى
+    }));
 
-    // 3. تحديث الترتيب داخل Transaction لضمان سلامة البيانات
+    // 5. تحديث قاعدة البيانات في Transaction (حذف القديم وإضافة الجديد)
     await this.prisma.$transaction(async (tx) => {
-        const updatePromises = imageIds.map((imageId, newIndex) => {
-            return tx.listingImage.update({
-                where: { id: imageId },
-                data: { orderIndex: newIndex },
-            });
+        // حذف الصور القديمة من قاعدة البيانات
+        await tx.listingImage.deleteMany({
+            where: { listingId },
         });
 
-        await Promise.all(updatePromises);
+        // إضافة الصور الجديدة
+        await tx.listingImage.createMany({
+            data: newImagesData,
+        });
     });
 
-    // 4. إرجاع الصور المحدثة بالترتيب الجديد
+    // 6. حذف الصور القديمة من Supabase Storage في الخلفية (لا ننتظرها حتى لا نبطئ الرد)
+    Promise.all(
+        oldImageUrls.map((url) =>
+            this.storageService.deleteImage(url).catch((err) => {
+                console.error(`Failed to delete old image from storage: ${url}`, err);
+            })
+        )
+    );
+
+    // 7. جلب الصور المحدثة لإرجاعها للمستخدم
     const updatedImages = await this.prisma.listingImage.findMany({
         where: { listingId },
         orderBy: { orderIndex: 'asc' },
@@ -177,11 +200,10 @@ constructor(
     });
 
     return {
-        message: 'Images order updated successfully',
+        message: 'Images updated successfully',
         data: { images: updatedImages },
     };
 }
-
 async deleteImage(imageId: string, userId: string) {
 
     let imageUrl: string | null = null;
