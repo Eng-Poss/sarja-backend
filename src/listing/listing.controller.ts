@@ -143,7 +143,7 @@ import {
   
   
     // =========================================================================
-    //  2. PROTECTED ENDPOINTS (Authenticated Users Only)
+    // 🔒 2. PROTECTED ENDPOINTS (Authenticated Users Only)
     // =========================================================================
   
     @Post()
