@@ -38,7 +38,7 @@ const config = new DocumentBuilder()
   .setDescription(
       'Real Estate and Cars Marketplace API',
   )
-  .setVersion('1.0')
+  .setVersion('2.0')
   .addBearerAuth(
       {
           type: 'http',
