@@ -607,4 +607,77 @@ export class ListingService {
             thumbnail: images?.[0]?.imageUrl || null,
         };
     }
+
+        async restoreListing(id: string) {
+            return this.statusHelper.restoreListing(id);
+        }
+    
+        async adminDeleteListing(id: string) {
+            const listing = await this.prisma.listing.findUnique({
+                where: { id },
+            });
+    
+            if (!listing) {
+                throw new NotFoundException({
+                    code: ErrorCode.LISTING_NOT_FOUND,
+                    message: "Listing not found",
+                });
+            }
+    
+            return this.transactionHelper.deleteListingTransaction(listing);
+        }
+
+    async adminUpdateListing(
+        id: string,
+        adminId: string,
+        dto: UpdateListingDto,
+    ) {
+        const listing = await this.prisma.listing.findUnique({
+            where: { id },
+        });
+
+        if (!listing) {
+            throw new NotFoundException({
+                code: ErrorCode.LISTING_NOT_FOUND,
+                message: "Listing not found",
+            });
+        }
+
+        // التحقق من حالة الإعلان (يمكن تعديل الإعلانات المقبولة والمرفوضة فقط، وليس المؤرشفة)
+        if (listing.status === ListingStatus.archived) {
+            throw new BadRequestException({
+                code: "INVALID_LISTING_STATUS",
+                message: "Cannot edit an archived listing. Restore it first.",
+            });
+        }
+
+        const detailType = this.validationHelper.validateUpdateDetailType(dto);
+
+        let category: Category | null = null;
+
+        if (detailType && dto.categoryId) {
+            category = await this.validationHelper.validateCategory(
+                dto.categoryId,
+                detailType,
+            );
+
+            if (detailType === CategoryType.real_estate) {
+                await this.validationHelper.validateSubCategory(
+                    category,
+                    dto.realEstateDetail?.subCategoryId,
+                );
+            }
+        }
+
+        await this.validationHelper.validateOwnershipStatus(
+            dto.realEstateDetail?.ownershipId,
+        );
+
+        return this.transactionHelper.updateListingTransaction(
+            listing,
+            dto,
+            category,
+            detailType,
+        );
+    }
 }

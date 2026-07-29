@@ -208,5 +208,39 @@ constructor(
                 },
             };
         }
+
+        async restoreListing(id: string) {
+            const listing = await this.prisma.listing.findUnique({
+                where: { id },
+            });
+    
+            if (!listing) {
+                throw new NotFoundException({
+                    code: ErrorCode.LISTING_NOT_FOUND,
+                    message: "Listing not found",
+                });
+            }
+    
+            if (listing.status !== ListingStatus.archived) {
+                throw new BadRequestException({
+                    code: "INVALID_LISTING_STATUS",
+                    message: "Only archived listings can be restored",
+                });
+            }
+    
+            const updatedListing = await this.prisma.listing.update({
+                where: { id },
+                data: {
+                    status: ListingStatus.approved,
+                },
+            });
+    
+            return {
+                message: "Listing restored successfully",
+                data: {
+                    listing: updatedListing,
+                },
+            };
+        }
     
 }
