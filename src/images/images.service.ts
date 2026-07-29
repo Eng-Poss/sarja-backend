@@ -103,7 +103,85 @@ constructor(
         }
     
     
+}    async updateImageOrder(
+    listingId: string,
+    userId: string,
+    imageIds: string[],
+) {
+    // 1. التحقق من وجود الإعلان وامتلاكه للمستخدم
+    const listing = await this.prisma.listing.findUnique({
+        where: { id: listingId },
+        include: { images: true },
+    });
+
+    if (!listing) {
+        throw new NotFoundException({
+            code: ErrorCode.LISTING_NOT_FOUND,
+            message: 'Listing not found',
+        });
+    }
+
+    if (listing.userId !== userId) {
+        throw new ForbiddenException({
+            code: ErrorCode.INSUFFICIENT_PERMISSIONS,
+            message: 'You are not allowed to modify this listing',
+        });
+    }
+
+    if (listing.status === ListingStatus.archived) {
+        throw new BadRequestException({
+            code: ErrorCode.INVALID_LISTING_STATUS,
+            message: 'Archived listing cannot be modified',
+        });
+    }
+
+    // 2. التحقق من صحة البيانات المدخلة
+    if (imageIds.length !== listing.images.length) {
+        throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'The number of image IDs must match the total number of images in the listing',
+        });
+    }
+
+    const existingImageIds = listing.images.map((img) => img.id);
+    const isValidImages = imageIds.every((id) => existingImageIds.includes(id));
+
+    if (!isValidImages) {
+        throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'One or more image IDs do not belong to this listing',
+        });
+    }
+
+    // 3. تحديث الترتيب داخل Transaction لضمان سلامة البيانات
+    await this.prisma.$transaction(async (tx) => {
+        const updatePromises = imageIds.map((imageId, newIndex) => {
+            return tx.listingImage.update({
+                where: { id: imageId },
+                data: { orderIndex: newIndex },
+            });
+        });
+
+        await Promise.all(updatePromises);
+    });
+
+    // 4. إرجاع الصور المحدثة بالترتيب الجديد
+    const updatedImages = await this.prisma.listingImage.findMany({
+        where: { listingId },
+        orderBy: { orderIndex: 'asc' },
+        select: {
+            id: true,
+            imageUrl: true,
+            orderIndex: true,
+        },
+    });
+
+    return {
+        message: 'Images order updated successfully',
+        data: { images: updatedImages },
+    };
 }
+
 async deleteImage(imageId: string, userId: string) {
 
     let imageUrl: string | null = null;

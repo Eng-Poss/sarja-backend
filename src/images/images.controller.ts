@@ -1,4 +1,4 @@
-    import {Controller,Delete,Param,ParseUUIDPipe,Post,UploadedFiles,UseGuards,UseInterceptors,} from '@nestjs/common';
+    import {Controller,Delete,Body,Patch,Param,ParseUUIDPipe,Post,UploadedFiles,UseGuards,UseInterceptors,} from '@nestjs/common';
     import { FilesInterceptor } from '@nestjs/platform-express';
     import { AuthGuard } from '@nestjs/passport';
     import {ApiBearerAuth,ApiBody,ApiConsumes,ApiOperation,ApiParam,ApiResponse,ApiTags,} from '@nestjs/swagger';
@@ -9,6 +9,7 @@
     import { UploadImagesResponseDto } from './dto/upload-images-response.dto';
     import { DeleteImageResponseDto } from './dto/delete-image-response.dto';
 import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
+import { UpdateImageOrderDto } from './dto/update-image-order.dto';
     
     
     @ApiTags('Images')
@@ -119,6 +120,35 @@ import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
     
         }
     
+        @Patch('order')
+        @ApiOperation({
+            summary: 'Update images order',
+            description: 'Allows the owner to reorder listing images (e.g., to change the main thumbnail). Provide an array of image IDs in the new desired order.',
+        })
+        @ApiParam({ name: 'listingId', format: 'uuid', description: 'Listing UUID' })
+        @ApiBody({ type: UpdateImageOrderDto })
+        @ApiResponse({
+            status: 200,
+            description: 'Images order updated successfully',
+            schema: {
+                example: {
+                    message: 'Images order updated successfully',
+                    data: {
+                        images: [
+                            { id: 'img-uuid-2', imageUrl: 'https://...', orderIndex: 0 },
+                            { id: 'img-uuid-1', imageUrl: 'https://...', orderIndex: 1 },
+                        ],
+                    },
+                },
+            },
+        })
+        async updateImageOrder(
+            @Param('listingId') listingId: string,
+            @CurrentUser() user: JwtPayload,
+            @Body() dto: UpdateImageOrderDto,
+        ) {
+            return this.imagesService.updateImageOrder(listingId, user.sub, dto.imageIds);
+        }
     
     
     
@@ -179,5 +209,7 @@ import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
         );
     
         }
+
+        
     
     }

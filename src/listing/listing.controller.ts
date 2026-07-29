@@ -9,6 +9,8 @@ import {
     Query,
     Param,
     ParseUUIDPipe,
+    Logger,
+    Req,
   } from "@nestjs/common";
   import { AuthGuard } from "@nestjs/passport";
   import { ListingService } from "./listing.service";
@@ -30,6 +32,9 @@ import {
   @ApiTags("Listings")
   @Controller("listings")
   export class ListingController {
+    // 🔥 تعريف Logger خاص بمتحكم الإعلانات
+    private readonly logger = new Logger(ListingController.name);
+  
     constructor(private readonly listingService: ListingService) {}
   
     // =========================================================================
@@ -89,7 +94,6 @@ import {
       return this.listingService.getAllListings(query);
     }
   
-    // ⚠️ ملاحظة هامة: المسارات الثابتة يجب أن تأتي قبل المسار الديناميكي /:id
     @Get('real-estate')
     @ApiOperation({ summary: 'Get approved real estate listings' })
     getRealEstateListings(@Query() query: GetListingsDto) {
@@ -143,7 +147,7 @@ import {
   
   
     // =========================================================================
-    // 🔒 2. PROTECTED ENDPOINTS (Authenticated Users Only)
+    // 🔒 2. PROTECTED ENDPOINTS (Authenticated Users Only + TRACKING)
     // =========================================================================
   
     @Post()
@@ -174,8 +178,14 @@ import {
         }
       }
     })
-    createListing(@CurrentUser() user: JwtPayload, @Body() dto: CreateListingDto) {
-      return this.listingService.createListing(user.sub, dto);
+    async createListing(@CurrentUser() user: JwtPayload, @Body() dto: CreateListingDto, @Req() req: any) {
+      const result = await this.listingService.createListing(user.sub, dto);
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+      
+      // 🔥 تتبع إنشاء الإعلان
+      this.logger.log(`➕ CREATE_LISTING | User: ${user.sub} | Listing ID: ${result.data.listing.id} | IP: ${ip}`);
+      
+      return result;
     }
   
     @Get("mine")
@@ -234,7 +244,12 @@ import {
         } 
       }
     })
-    updateListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateListingDto) {
+    async updateListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateListingDto, @Req() req: any) {
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+      
+      // 🔥 تتبع تعديل الإعلان
+      this.logger.log(`✏️ UPDATE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`);
+      
       return this.listingService.updateListing(id, user.sub, dto);
     }
   
@@ -256,7 +271,12 @@ import {
         } 
       }
     })
-    submitListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    async submitListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Req() req: any) {
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+      
+      // 🔥 تتبع إعادة إرسال الإعلان المرفوض
+      this.logger.log(`🔄 SUBMIT_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`);
+      
       return this.listingService.submitListing(id, user.sub);
     }
   
@@ -275,7 +295,12 @@ import {
         example: { message: "Listing deleted successfully" } 
       }
     })
-    deleteListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    async deleteListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Req() req: any) {
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+      
+      // 🔥 تتبع حذف الإعلان (نستخدم logger.warn لتمييزه في السجلات)
+      this.logger.warn(`🗑️ DELETE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`);
+      
       return this.listingService.deleteListing(id, user.sub);
     }
   }
