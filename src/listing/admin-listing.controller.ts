@@ -487,69 +487,6 @@ rejectListing(
     }
 })
 
-    // =====================================================
-    // RESTORE ARCHIVED LISTING
-    // =====================================================
-    @Patch(":id/restore")
-    @ApiOperation({
-        summary: "Restore archived listing",
-        description: "Restores an archived listing back to 'approved' status so it becomes publicly visible again."
-    })
-    @ApiParam({
-        name: "id",
-        format: "uuid",
-        description: "Listing UUID"
-    })
-    @ApiResponse({
-        status: 200,
-        description: "Listing restored successfully",
-        schema: {
-            example: {
-                message: "Listing restored successfully",
-                data: {
-                    listing: {
-                        id: "850a3681-9c21-4f05-a097-1b7cd9c21299",
-                        status: "approved"
-                    }
-                }
-            }
-        }
-    })
-    @ApiResponse({
-        status: 400,
-        description: "Invalid listing status",
-        schema: {
-            example: {
-                error: {
-                    code: "INVALID_LISTING_STATUS",
-                    message: "Only archived listings can be restored",
-                    statusCode: 400
-                }
-            }
-        }
-    })
-    restoreListing(
-        @Param("id", ParseUUIDPipe) id: string,
-        @CurrentUser() admin: JwtPayload,
-        @Req() req: any
-    ) {
-        const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-        this.logger.warn(`RESTORE | Admin: ${admin.sub} | Listing: ${id} | IP: ${ip}`);
-        
-        return this.listingService.restoreListing(id);
-    }
-
-archiveListing(
-    @Param("id",ParseUUIDPipe) id:string,
-    @Req() req: any
-){
-
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-    this.logger.warn(`ARCHIVE | Listing: ${id} | IP: ${ip}`);
-    
-    return this.listingService.archiveListing(id);
-
-}
 // =====================================================
 // TOGGLE FEATURED LISTING
 // =====================================================
