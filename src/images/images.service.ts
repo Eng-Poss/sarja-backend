@@ -103,107 +103,104 @@ constructor(
         }
     
     
-}
-async updateImages(
+}async replaceImages(
     listingId: string,
     userId: string,
+    imageIds: string[],
     files: Express.Multer.File[],
-) {
-    // 1. التحقق من وجود ملفات جديدة
-    if (!files || files.length === 0) {
-        throw new BadRequestException({
-            code: ErrorCode.NO_IMAGES_UPLOADED,
-            message: 'No images provided to update',
-        });
+  ) {
+    // يجب أن يكون العدد متساويًا
+    if (imageIds.length !== files.length) {
+      throw new BadRequestException({
+        code: ErrorCode.INVALID_IMAGE_REPLACEMENT,
+        message: 'Number of images and files must match',
+      });
     }
-
-    // 2. التحقق من الحد الأقصى للصور (استبدال كلي، لذا نتحقق أن الجديد لا يتجاوز 20)
-    if (files.length > 20) {
-        throw new BadRequestException({
-            code: ErrorCode.MAX_IMAGES_REACHED,
-            message: 'Maximum number of images is 20',
-        });
-    }
-
-    // 3. جلب الإعلان والصور الحالية
+  
+    // جلب الإعلان
     const listing = await this.prisma.listing.findUnique({
-        where: { id: listingId },
-        include: { images: true },
+      where: { id: listingId },
+      include: { images: true },
     });
-
+  
     if (!listing) {
-        throw new NotFoundException({
-            code: ErrorCode.LISTING_NOT_FOUND,
-            message: 'Listing not found',
-        });
+      throw new NotFoundException({
+        code: ErrorCode.LISTING_NOT_FOUND,
+        message: 'Listing not found',
+      });
     }
-
+  
     if (listing.userId !== userId) {
-        throw new ForbiddenException({
-            code: ErrorCode.INSUFFICIENT_PERMISSIONS,
-            message: 'You are not allowed to modify this listing',
-        });
+      throw new ForbiddenException({
+        code: ErrorCode.INSUFFICIENT_PERMISSIONS,
+        message: 'You are not allowed to modify this listing',
+      });
     }
-
+  
     if (listing.status === ListingStatus.archived) {
-        throw new BadRequestException({
-            code: ErrorCode.INVALID_LISTING_STATUS,
-            message: 'Archived listing cannot be modified',
-        });
+      throw new BadRequestException({
+        code: ErrorCode.INVALID_LISTING_STATUS,
+        message: 'Archived listing cannot be modified',
+      });
     }
-
-    // حفظ روابط الصور القديمة لحذفها من Supabase لاحقاً
-    const oldImageUrls = listing.images.map((img) => img.imageUrl);
-
-    // 4. رفع الصور الجديدة إلى Supabase Storage
-    const newImageUrls = await Promise.all(
-        files.map((file) => this.storageService.uploadImage(file))
-    );
-
-    const newImagesData = newImageUrls.map((url, index) => ({
-        listingId,
-        imageUrl: url,
-        orderIndex: index, // نبدأ الترتيب من 0 للصورة الجديدة الأولى
-    }));
-
-    // 5. تحديث قاعدة البيانات في Transaction (حذف القديم وإضافة الجديد)
-    await this.prisma.$transaction(async (tx) => {
-        // حذف الصور القديمة من قاعدة البيانات
-        await tx.listingImage.deleteMany({
-            where: { listingId },
+  
+    // هنا التعريف الصحيح
+    const updatedImages: Prisma.ListingImageGetPayload<{
+      select: {
+        id: true;
+        imageUrl: true;
+        orderIndex: true;
+      };
+    }>[] = [];
+  
+    for (let i = 0; i < imageIds.length; i++) {
+      const imageId = imageIds[i];
+      const file = files[i];
+  
+      // الصورة الحالية
+      const image = await this.prisma.listingImage.findUnique({
+        where: { id: imageId },
+      });
+  
+      if (!image || image.listingId !== listingId) {
+        throw new NotFoundException({
+          code: ErrorCode.IMAGE_NOT_FOUND,
+          message: 'Image not found',
         });
-
-        // إضافة الصور الجديدة
-        await tx.listingImage.createMany({
-            data: newImagesData,
-        });
-    });
-
-    // 6. حذف الصور القديمة من Supabase Storage في الخلفية (لا ننتظرها حتى لا نبطئ الرد)
-    Promise.all(
-        oldImageUrls.map((url) =>
-            this.storageService.deleteImage(url).catch((err) => {
-                console.error(`Failed to delete old image from storage: ${url}`, err);
-            })
-        )
-    );
-
-    // 7. جلب الصور المحدثة لإرجاعها للمستخدم
-    const updatedImages = await this.prisma.listingImage.findMany({
-        where: { listingId },
-        orderBy: { orderIndex: 'asc' },
+      }
+  
+      const oldUrl = image.imageUrl;
+  
+      // رفع الصورة الجديدة
+      const newUrl = await this.storageService.uploadImage(file);
+  
+      // تحديث الرابط فقط
+      const updated = await this.prisma.listingImage.update({
+        where: { id: imageId },
+        data: { imageUrl: newUrl },
         select: {
-            id: true,
-            imageUrl: true,
-            orderIndex: true,
+          id: true,
+          imageUrl: true,
+          orderIndex: true,
         },
-    });
-
+      });
+  
+      // أضف الصورة المحدثة للمصفوفة
+      updatedImages.push(updated);
+  
+      // حذف القديمة من Supabase
+      await this.storageService.deleteImage(oldUrl);
+    }
+  
     return {
-        message: 'Images updated successfully',
-        data: { images: updatedImages },
+      message: 'Images replaced successfully',
+      data: {
+        images: updatedImages,
+      },
     };
-}
+  }
+
+
 async deleteImage(imageId: string, userId: string) {
 
     let imageUrl: string | null = null;

@@ -1,8 +1,8 @@
-    import { IsArray, IsString, IsUUID } from 'class-validator';
+    import { IsArray, ArrayMinSize, IsUUID } from 'class-validator';
 
-    export class UpdateImageOrderDto {
+    export class ReplaceImagesDto {
     @IsArray()
-    @IsString({ each: true })
-    @IsUUID('4', { each: true, message: 'Each image ID must be a valid UUID' })
-    imageIds: string[]; // مصفوفة تحتوي على معرفات الصور بالترتيب الجديد المطلوب
+    @ArrayMinSize(1)
+    @IsUUID('4', { each: true })
+    imageIds: string[];
     }

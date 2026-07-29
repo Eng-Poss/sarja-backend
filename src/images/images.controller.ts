@@ -8,8 +8,7 @@
     import { multerConfig } from './config/multer.config';
     import { UploadImagesResponseDto } from './dto/upload-images-response.dto';
     import { DeleteImageResponseDto } from './dto/delete-image-response.dto';
-import { ErrorResponseDto } from 'src/common/dto/error-response.dto';
-import { UpdateImageOrderDto } from './dto/update-image-order.dto';
+    import { ReplaceImagesDto } from './dto/update-image-order.dto';
     
     
     @ApiTags('Images')
@@ -119,50 +118,82 @@ import { UpdateImageOrderDto } from './dto/update-image-order.dto';
         );
     
         }
-        @Patch('update-all')
-        @UseInterceptors(FilesInterceptor('images', 20)) // يقبل حتى 20 ملفاً تحت اسم الحقل 'images'
-        @ApiOperation({
-            summary: 'Replace all listing images',
-            description: 'Deletes all existing images and uploads new ones. Max 20 images.',
-        })
-        @ApiParam({ name: 'listingId', format: 'uuid', description: 'Listing UUID' })
-        @ApiConsumes('multipart/form-data')
-        @ApiBody({
-            schema: {
-                type: 'object',
-                properties: {
-                    images: {
-                        type: 'array',
-                        items: {
-                            type: 'string',
-                            format: 'binary',
-                        },
-                    },
-                },
-            },
-        })
-        @ApiResponse({
-            status: 200,
-            description: 'Images replaced successfully',
-            schema: {
-                example: {
-                    message: 'Images updated successfully',
-                    data: {
-                        images: [
-                            { id: 'new-img-uuid-1', imageUrl: 'https://...', orderIndex: 0 },
-                            { id: 'new-img-uuid-2', imageUrl: 'https://...', orderIndex: 1 },
-                        ],
-                    },
-                },
-            },
-        })
-        async updateImages(
-            @Param('listingId') listingId: string,
-            @CurrentUser() user: JwtPayload,
-            @UploadedFiles() files: Express.Multer.File[],
-        ) {
-            return this.imagesService.updateImages(listingId, user.sub, files);
-        }
+    
+        @Patch()
+@UseInterceptors(
+  FilesInterceptor('images', 20, multerConfig),
+)
+@ApiOperation({
+  summary: 'Replace selected listing images',
+  description:
+    'Replace one or more existing images while keeping the other images unchanged.',
+})
+@ApiParam({
+  name: 'listingId',
+  format: 'uuid',
+  description: 'Listing UUID',
+})
+@ApiConsumes('multipart/form-data')
+@ApiBody({
+  schema: {
+    type: 'object',
+    required: ['imageIds', 'images'],
+    properties: {
+      imageIds: {
+        type: 'array',
+        items: {
+          type: 'string',
+          format: 'uuid',
+        },
+      },
+      images: {
+        type: 'array',
+        items: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 200,
+  description: 'Images replaced successfully',
+  schema: {
+    example: {
+      message: 'Images replaced successfully',
+      data: {
+        images: [
+          {
+            id: 'image-uuid-1',
+            imageUrl: 'https://example.com/new-image.jpg',
+            orderIndex: 0,
+          },
+        ],
+      },
+    },
+  },
+})
+replaceImages(
+  @Param('listingId', ParseUUIDPipe)
+  listingId: string,
+
+  @CurrentUser()
+  user: JwtPayload,
+
+  @Body()
+  dto: ReplaceImagesDto,
+
+  @UploadedFiles()
+  files: Express.Multer.File[],
+) {
+  return this.imagesService.replaceImages(
+    listingId,
+    user.sub,
+    dto.imageIds,
+    files,
+  );
+}
     
     
         @Delete(':imageId')
