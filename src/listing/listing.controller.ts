@@ -11,6 +11,9 @@ import {
   ParseUUIDPipe,
   Logger,
   Req,
+  BadRequestException,
+  UploadedFiles,
+  UseInterceptors,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { ListingService } from "./listing.service";
@@ -22,12 +25,16 @@ import { UpdateListingDto } from "./dto/update-listing.dto";
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiQuery,
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { FilesInterceptor } from "@nestjs/platform-express";
+import { ErrorCode } from "src/common/errors/error-codes.enum";
+import { multerConfig } from "src/images/config/multer.config";
 
 @ApiTags("Listings")
 @Controller("listings")
@@ -82,15 +89,57 @@ export class ListingController {
   @Post()
   @UseGuards(AuthGuard("jwt"))
   @ApiBearerAuth("access-token")
-  @ApiOperation({ summary: "Create new listing" })
-  @ApiBody({ type: CreateListingDto })
-  async createListing(@CurrentUser() user: JwtPayload, @Body() dto: CreateListingDto, @Req() req: any) {
-    const result = await this.listingService.createListing(user.sub, dto);
+  @UseInterceptors(FilesInterceptor('images', 20, multerConfig)) // 🔥 قبول حتى 20 صورة
+  @ApiConsumes('multipart/form-data') // 🔥 إعلام Swagger أن هذا النموذج يقبل ملفات ونصوص
+  @ApiOperation({ 
+    summary: "Create new listing with optional images", 
+    description: "Creates a listing and optionally uploads images in one single request." 
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        data: {
+          type: 'string',
+          description: 'Stringified JSON of CreateListingDto (يجب استخدام JSON.stringify في الفرونت)',
+          example: '{"title":"سيارة نظيفة","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"company":"Toyota","model":"Corolla","year":2020,"odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}'
+        },
+        images: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+          description: 'Optional: Array of image files (max 20)'
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 201, description: "Listing created successfully" })
+  async createListing(
+    @CurrentUser() user: JwtPayload,
+    @Body('data') dataString: string, // 🔥 استقبال بيانات الإعلان كـ نص
+    @UploadedFiles() files: Express.Multer.File[], // 🔥 استقبال الصور
+    @Req() req: any
+  ) {
+    // 1. تحويل النص إلى كائن JSON
+    let dto: CreateListingDto;
+    try {
+      dto = JSON.parse(dataString);
+    } catch (error) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid JSON format in "data" field',
+      });
+    }
+
+    // 2. استدعاء الدالة الجديدة التي تدمج الإنشاء مع رفع الصور
+    const result = await this.listingService.createListingWithImages(user.sub, dto, files);
+    
+    // 3. التتبع (Logging)
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-    this.logger.log(`➕ CREATE_LISTING | User: ${user.sub} | Listing ID: ${result.data.listing.id} | IP: ${ip}`);
+    this.logger.log(`➕ CREATE_LISTING_WITH_IMAGES | User: ${user.sub} | Listing ID: ${result.data.listing.id} | Images: ${files?.length || 0} | IP: ${ip}`);
+    
     return result;
   }
-
+  
   @Patch(":id")
   @UseGuards(AuthGuard("jwt"))
   @ApiBearerAuth("access-token")

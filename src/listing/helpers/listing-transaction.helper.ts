@@ -3,11 +3,13 @@ import { PrismaService } from "src/prisma/prisma.service";
 import { CreateListingDto } from "../dto/create-listing.dto";
 import { UpdateListingDto } from "../dto/update-listing.dto";
 import { Injectable } from "@nestjs/common";
+import { SupabaseStorageService } from "src/storage/supabase-storage.service";
 
 @Injectable()
 export class ListingTransactionHelper{
     constructor(
-        private readonly prisma : PrismaService
+        private readonly prisma : PrismaService,
+        private readonly storageService: SupabaseStorageService,
     ){}
 
 
@@ -169,59 +171,50 @@ export class ListingTransactionHelper{
         });
     }
     async deleteListingTransaction(listing: Listing) {
+        // 🔥 الخطوة أ: جلب روابط الصور قبل الحذف (نفس منطقك في deleteImage ولكن للكل)
+        const images = await this.prisma.listingImage.findMany({
+            where: { listingId: listing.id },
+            select: { imageUrl: true },
+        });
+        const imageUrls = images.map(img => img.imageUrl);
 
-        return this.prisma.$transaction(async (tx) => {
-    
+        // 🔥 الخطوة ب: حذف البيانات من قاعدة البيانات في Transaction (كودك الأصلي الصحيح)
+        await this.prisma.$transaction(async (tx) => {
             // حذف قطع السيارة
             const carDetail = await tx.carDetail.findUnique({
-                where: {
-                    listingId: listing.id,
-                },
-                select: {
-                    id: true,
-                },
+                where: { listingId: listing.id },
+                select: { id: true },
             });
     
             if (carDetail) {
-    
-                await tx.carPart.deleteMany({
-                    where: {
-                        carDetailId: carDetail.id,
-                    },
-                });
-    
-                await tx.carDetail.delete({
-                    where: {
-                        listingId: listing.id,
-                    },
-                });
+                await tx.carPart.deleteMany({ where: { carDetailId: carDetail.id } });
+                await tx.carDetail.delete({ where: { listingId: listing.id } });
             }
     
             // حذف تفاصيل العقار
-            await tx.realEstateDetail.deleteMany({
-                where: {
-                    listingId: listing.id,
-                },
-            });
+            await tx.realEstateDetail.deleteMany({ where: { listingId: listing.id } });
     
-            // حذف الصور
-            await tx.listingImage.deleteMany({
-                where: {
-                    listingId: listing.id,
-                },
-            });
+            // حذف سجلات الصور من قاعدة البيانات
+            await tx.listingImage.deleteMany({ where: { listingId: listing.id } });
     
             // حذف الإعلان
-            await tx.listing.delete({
-                where: {
-                    id: listing.id,
-                },
-            });
-    
-            return {
-                message: "Listing deleted successfully",
-            };
+            await tx.listing.delete({ where: { id: listing.id } });
         });
-    }
 
+        // 🔥 الخطوة ج: حذف الصور من Supabase Storage بعد نجاح حذف قاعدة البيانات
+        // نستخدم Promise.all بدون await هنا حتى لا نبطئ رد الـ API للمستخدم، فالحذف من التخزين يمكن أن يتم في الخلفية بأمان
+        if (imageUrls.length > 0) {
+            Promise.all(
+                imageUrls.map(url => 
+                    this.storageService.deleteImage(url).catch(err => {
+                        console.error(`فشل حذف الصورة من Supabase: ${url}`, err);
+                    })
+                )
+            );
+        }
+
+        return { 
+            message: "Listing and associated images deleted successfully" 
+        };
+    }
 }

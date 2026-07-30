@@ -9,6 +9,7 @@ import { ListingValidationHelper } from "./helpers/listing-validation.helper";
 import { GetListingsDto } from "./dto/get-listing.dto";
 import { ListingStatusHelper } from "./helpers/listing-status.helper";
 import { GetAdminListingsDto } from "./dto/get-admin-listing.dto";
+import { SupabaseStorageService } from "src/storage/supabase-storage.service";
 
 
 @Injectable()
@@ -17,30 +18,82 @@ export class ListingService {
         private readonly prisma: PrismaService,
         private readonly validationHelper: ListingValidationHelper,
         private readonly transactionHelper: ListingTransactionHelper,
-        private readonly statusHelper: ListingStatusHelper
+        private readonly statusHelper: ListingStatusHelper,
+        private readonly storageService: SupabaseStorageService,
     ){}
 
 
-    async createListing(
-        userId: string,
-        dto: CreateListingDto,
+    // async createListing(
+    //     userId: string,
+    //     dto: CreateListingDto,
 
-    ){
-        await this.validationHelper.validateUser(userId);
-        const detailType = this.validationHelper.validateDetailType(dto);
-        const category = await this.validationHelper.validateCategory(dto.categoryId, detailType);
-        if(detailType === CategoryType.real_estate){
-            await this.validationHelper.validateSubCategory(category,dto.realEstateDetail?.subCategoryId,);
-        }
-        await this.validationHelper.validateOwnershipStatus(
-            dto.realEstateDetail?.ownershipId,
-        );
-        return this.transactionHelper.createListingTransaction(userId,dto,category,detailType);
-    }
+    // ){
+    //     await this.validationHelper.validateUser(userId);
+    //     const detailType = this.validationHelper.validateDetailType(dto);
+    //     const category = await this.validationHelper.validateCategory(dto.categoryId, detailType);
+    //     if(detailType === CategoryType.real_estate){
+    //         await this.validationHelper.validateSubCategory(category,dto.realEstateDetail?.subCategoryId,);
+    //     }
+    //     await this.validationHelper.validateOwnershipStatus(
+    //         dto.realEstateDetail?.ownershipId,
+    //     );
+    //     return this.transactionHelper.createListingTransaction(userId,dto,category,detailType);
+    // }
 
     
 
+    async createListingWithImages(
+        userId: string,
+        dto: CreateListingDto,
+        files?: Express.Multer.File[],
+    ) {
+        // 1. التحقق من صحة البيانات (نفس منطقك الأصلي 100%)
+        await this.validationHelper.validateUser(userId);
+        const detailType = this.validationHelper.validateDetailType(dto);
+        const category = await this.validationHelper.validateCategory(dto.categoryId, detailType);
+        
+        if (detailType === CategoryType.real_estate) {
+            await this.validationHelper.validateSubCategory(category, dto.realEstateDetail?.subCategoryId);
+        }
+        await this.validationHelper.validateOwnershipStatus(dto.realEstateDetail?.ownershipId);
 
+        // 2. إنشاء الإعلان في قاعدة البيانات (باستخدام الـ Helper الموجود لديك)
+        const result = await this.transactionHelper.createListingTransaction(userId, dto, category, detailType);
+        const listingId = result.data.listing.id;
+
+        // 3. إذا كان هناك صور مرفقة، قم برفعها وربطها
+        if (files && files.length > 0) {
+            if (files.length > 20) {
+                throw new BadRequestException({
+                    code: ErrorCode.MAX_IMAGES_REACHED,
+                    message: 'Maximum number of images is 20',
+                });
+            }
+
+            // رفع الصور بالتوازي لأداء عالي
+            const uploadedImagesData = await Promise.all(
+                files.map(async (file, index) => {
+                    const imageUrl = await this.storageService.uploadImage(file);
+                    return {
+                        listingId,
+                        imageUrl,
+                        orderIndex: index, // البدء من 0
+                    };
+                })
+            );
+
+            // حفظ روابط الصور في قاعدة البيانات
+            await this.prisma.listingImage.createMany({
+                data: uploadedImagesData,
+            });
+        }
+
+        return {
+            message: files?.length ? 'Listing and images created successfully' : 'Listing created successfully',
+            data: result.data,
+        };
+    }
+    
     async updateListing(
         id: string,
         userId: string,
