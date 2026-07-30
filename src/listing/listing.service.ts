@@ -89,6 +89,7 @@ export class ListingService {
             dto,
             category,
             detailType,
+            true
         );
     }
 
@@ -678,6 +679,7 @@ export class ListingService {
             dto,
             category,
             detailType,
+            false
         );
     }
 }

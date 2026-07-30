@@ -66,6 +66,7 @@ export class ListingTransactionHelper{
         dto: UpdateListingDto,
         category: Category | null,
         detailType: CategoryType | null,
+        forcePending: boolean = true,
     ) {
         return this.prisma.$transaction(async (tx) => {
     
@@ -81,7 +82,7 @@ export class ListingTransactionHelper{
                     categoryId: category?.id,
     
                     // أي تعديل يعيد الإعلان للمراجعة
-                    status: ListingStatus.pending,
+                    status: forcePending ? ListingStatus.pending : listing.status,
                 },
             });
     
@@ -150,7 +151,9 @@ export class ListingTransactionHelper{
             }
     
             return {
-                message: "Listing updated successfully and submitted for review",
+                    message: forcePending 
+                    ? "Listing updated successfully and submitted for review" 
+                    : "Listing updated successfully by admin",
                 data: {
                     listing: {
                         id: updatedListing.id,

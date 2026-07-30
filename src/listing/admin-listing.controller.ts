@@ -36,7 +36,8 @@ import {
 export class AdminListingController {
     private readonly logger = new Logger(AdminListingController.name);
 
-    constructor(private readonly listingService: ListingService) {}
+    constructor(
+        private readonly listingService: ListingService) {}
 
     // =====================================================
     // 1. GET ALL LISTINGS
