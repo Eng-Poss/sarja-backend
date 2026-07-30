@@ -1,4 +1,4 @@
-    import {Controller,Delete,Body,Patch,Param,ParseUUIDPipe,Post,UploadedFiles,UseGuards,UseInterceptors,} from '@nestjs/common';
+    import {Controller,Delete,Body,Patch,Param,ParseUUIDPipe,Post,UploadedFiles,UseGuards,UseInterceptors, Req, Logger,} from '@nestjs/common';
     import { FilesInterceptor } from '@nestjs/platform-express';
     import { AuthGuard } from '@nestjs/passport';
     import {ApiBearerAuth,ApiBody,ApiConsumes,ApiOperation,ApiParam,ApiResponse,ApiTags,} from '@nestjs/swagger';
@@ -16,7 +16,7 @@
     @Controller('listings/:listingId/images')
     @UseGuards(AuthGuard('jwt'))
     export class ImagesController {
-    
+      private readonly logger = new Logger(ImagesController.name);
         constructor(
         private readonly imagesService: ImagesService,
         ) {}
@@ -108,15 +108,12 @@
     
         @UploadedFiles()
         files:Express.Multer.File[],
-    
-        ){
-    
-        return this.imagesService.uploadImages(
-            listingId,
-            user.sub,
-            files,
-        );
-    
+        @Req() req: any,
+        ) {
+          const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+          this.logger.log(`📸 UPLOAD_IMAGES | User: ${user.sub} | Listing: ${listingId} | Count: ${files.length} | IP: ${ip}`);
+          
+          return this.imagesService.uploadImages(listingId, user.sub, files);
         }
     
         @Patch()
@@ -186,13 +183,12 @@ replaceImages(
 
   @UploadedFiles()
   files: Express.Multer.File[],
-) {
-  return this.imagesService.replaceImages(
-    listingId,
-    user.sub,
-    dto.imageIds,
-    files,
-  );
+  @Req() req: any,
+)  {
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+  this.logger.log(`🔄 REPLACE_IMAGES | User: ${user.sub} | Listing: ${listingId} | Count: ${files.length} | IP: ${ip}`);
+  
+  return this.imagesService.replaceImages(listingId, user.sub, dto.imageIds, files);
 }
     
     
@@ -244,14 +240,12 @@ replaceImages(
     
         @CurrentUser()
         user:JwtPayload,
-    
+        @Req() req: any,
         ){
-    
-        return this.imagesService.deleteImage(
-            imageId,
-            user.sub,
-        );
-    
+          const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
+          this.logger.warn(`🗑️ DELETE_IMAGE | User: ${user.sub} | Image: ${imageId} | IP: ${ip}`);
+          
+          return this.imagesService.deleteImage(imageId, user.sub);
         }
 
         

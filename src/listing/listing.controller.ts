@@ -93,7 +93,6 @@ export class ListingController {
   @ApiConsumes('multipart/form-data') // 🔥 إعلام Swagger أن هذا النموذج يقبل ملفات ونصوص
   @ApiOperation({ 
     summary: "Create new listing with optional images", 
-    description: "Creates a listing and optionally uploads images in one single request." 
   })
   @ApiBody({
     schema: {
@@ -101,13 +100,11 @@ export class ListingController {
       properties: {
         data: {
           type: 'string',
-          description: 'Stringified JSON of CreateListingDto (يجب استخدام JSON.stringify في الفرونت)',
-          example: '{"title":"سيارة نظيفة","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"company":"Toyota","model":"Corolla","year":2020,"odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}'
+          example: '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"company":"Toyota","model":"Corolla","year":2020,"odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}'
         },
         images: {
           type: 'array',
           items: { type: 'string', format: 'binary' },
-          description: 'Optional: Array of image files (max 20)'
         }
       }
     }
