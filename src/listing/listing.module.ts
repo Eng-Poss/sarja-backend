@@ -5,6 +5,7 @@ import { ListingValidationHelper } from "./helpers/listing-validation.helper";
 import { ListingTransactionHelper } from "./helpers/listing-transaction.helper";
 import { ListingStatusHelper } from "./helpers/listing-status.helper";
 import { AdminListingController } from "./admin-listing.controller";
+import { SupabaseStorageService } from "src/storage/supabase-storage.service";
 
 @Module({
     controllers : [ListingController,AdminListingController],
@@ -13,6 +14,7 @@ import { AdminListingController } from "./admin-listing.controller";
         ListingValidationHelper,
         ListingTransactionHelper,
         ListingStatusHelper,
+        SupabaseStorageService
     ]
 })
 export class ListingModule{
