@@ -35,6 +35,9 @@ import {
 import { FilesInterceptor } from "@nestjs/platform-express";
 import { ErrorCode } from "src/common/errors/error-codes.enum";
 import { multerConfig } from "src/images/config/multer.config";
+import { GetPublicRealEstateDto } from "./dto/get-public-real-estate.dto";
+import { GetPublicCarDto } from "./dto/get-public-car.dto";
+import { ListingType, Transmission, MechanicalCondition, RegistrationType } from "@prisma/client";
 
 @ApiTags("Listings")
 @Controller("listings")
@@ -52,16 +55,44 @@ export class ListingController {
   getAllListings(@Query() query: GetListingsDto) {
     return this.listingService.getAllListings(query);
   }
-
   @Get('real-estate')
   @ApiOperation({ summary: 'Get approved real estate listings' })
-  getRealEstateListings(@Query() query: GetListingsDto) {
+  @ApiQuery({ name: 'listingType', required: false, enum: ListingType })
+  @ApiQuery({ name: 'minPrice', required: false, type: Number })
+  @ApiQuery({ name: 'maxPrice', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'categoryId', required: false, type: String })
+  @ApiQuery({ name: 'ownershipId', required: false, type: String })
+  @ApiQuery({ name: 'minArea', required: false, type: Number })
+  @ApiQuery({ name: 'maxArea', required: false, type: Number })
+  @ApiQuery({ name: 'region', required: false, type: String })
+  @ApiQuery({ name: 'village', required: false, type: String })
+  @ApiQuery({ name: 'isFeatured', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  getRealEstateListings(@Query() query: GetPublicRealEstateDto) {
     return this.listingService.getRealEstateListings(query);
   }
 
   @Get('cars')
   @ApiOperation({ summary: 'Get approved car listings' })
-  getCarListings(@Query() query: GetListingsDto) {
+  @ApiQuery({ name: 'listingType', required: false, enum: ListingType })
+  @ApiQuery({ name: 'minPrice', required: false, type: Number })
+  @ApiQuery({ name: 'maxPrice', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'categoryId', required: false, type: String })
+  @ApiQuery({ name: 'company', required: false, type: String })
+  @ApiQuery({ name: 'model', required: false, type: String })
+  @ApiQuery({ name: 'minYear', required: false, type: Number })
+  @ApiQuery({ name: 'maxYear', required: false, type: Number })
+  @ApiQuery({ name: 'transmission', required: false, enum: Transmission })
+  @ApiQuery({ name: 'carClass', required: false, type: String })
+  @ApiQuery({ name: 'mechanicalCondition', required: false, enum: MechanicalCondition })
+  @ApiQuery({ name: 'registrationType', required: false, enum: RegistrationType })
+  @ApiQuery({ name: 'isFeatured', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  getCarListings(@Query() query: GetPublicCarDto) {
     return this.listingService.getCarListings(query);
   }
 

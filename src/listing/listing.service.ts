@@ -10,6 +10,8 @@ import { GetListingsDto } from "./dto/get-listing.dto";
 import { ListingStatusHelper } from "./helpers/listing-status.helper";
 import { GetAdminListingsDto } from "./dto/get-admin-listing.dto";
 import { SupabaseStorageService } from "src/storage/supabase-storage.service";
+import { GetPublicRealEstateDto } from "./dto/get-public-real-estate.dto";
+import { GetPublicCarDto } from "./dto/get-public-car.dto";
 
 
 @Injectable()
@@ -215,14 +217,14 @@ export class ListingService {
             },
         };
     }
-    async getRealEstateListings(query: GetListingsDto) {
+    async getRealEstateListings(query: GetPublicRealEstateDto) {
         return this.getAllListings({
           ...query,
           categoryType: 'real_estate',
         } as any);
       }
       
-      async getCarListings(query: GetListingsDto) {
+      async getCarListings(query: GetPublicCarDto) {
         return this.getAllListings({
           ...query,
           categoryType: 'car',
