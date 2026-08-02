@@ -1,4 +1,4 @@
-    import { IsOptional, IsString, IsNumber, IsEnum, IsBooleanString } from 'class-validator';
+    import { IsOptional, IsString, IsNumber, IsEnum, IsBooleanString, IsInt, Min } from 'class-validator';
     import { Type } from 'class-transformer';
     import { ListingStatus } from '@prisma/client';
     import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -40,4 +40,21 @@
     @ApiPropertyOptional()
     @IsOptional() @IsString()
     ownershipId?: string;
+
+
+      // ... باقي الحقول ...
+
+  @ApiPropertyOptional({
+    example: 3,
+    description: 'Number of rooms (فرغلا ددع)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  rooms?: number;
     }
+    
+
+
+    

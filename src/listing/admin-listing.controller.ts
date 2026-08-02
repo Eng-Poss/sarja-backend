@@ -90,6 +90,7 @@ export class AdminListingController {
     @ApiQuery({ name: "search", required: false, type: String })
     @ApiQuery({ name: "region", required: false, type: String })
     @ApiQuery({ name: "village", required: false, type: String })
+    @ApiQuery({ name: 'rooms', required: false, type: Number})
     @ApiQuery({ name: "minArea", required: false, type: Number })
     @ApiQuery({ name: "maxArea", required: false, type: Number })
     @ApiQuery({ name: "ownershipId", required: false, type: String })

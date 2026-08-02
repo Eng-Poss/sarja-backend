@@ -67,6 +67,7 @@ export class ListingController {
   @ApiQuery({ name: 'maxArea', required: false, type: Number })
   @ApiQuery({ name: 'region', required: false, type: String })
   @ApiQuery({ name: 'village', required: false, type: String })
+  @ApiQuery({ name: 'rooms', required: false, type: Number})
   @ApiQuery({ name: 'isFeatured', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })

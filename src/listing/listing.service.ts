@@ -342,7 +342,8 @@ export class ListingService {
             dto.minArea ||
             dto.maxArea ||
             dto.region ||
-            dto.village
+            dto.village ||
+            dto.rooms
         ) {
             where.realEstateDetail = {
                 ...(dto.ownershipId && { ownershipId: dto.ownershipId }),
@@ -350,6 +351,7 @@ export class ListingService {
                 ...(dto.maxArea && { areaResidential: { lte: dto.maxArea } }),
                 ...(dto.region && { region: { contains: dto.region, mode: 'insensitive' } }),
                 ...(dto.village && { village: { contains: dto.village, mode: 'insensitive' } }),
+                ...(dto.rooms && { rooms: dto.rooms }),
             };
         }
 

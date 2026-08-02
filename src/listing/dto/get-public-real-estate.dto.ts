@@ -56,4 +56,12 @@
     @ApiPropertyOptional({ example: 'true' })
     @IsOptional() @IsBooleanString()
     isFeatured?: string;
-    }   
+    @ApiPropertyOptional({
+    example: 3,
+  })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    rooms?: number;
+    }
