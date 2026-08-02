@@ -14,7 +14,7 @@ import {
 import { AuthGuard } from "@nestjs/passport";
 import { Roles } from "src/auth/decorators/roles.decorator";
 import { ListingService } from "./listing.service";
-import { ListingStatus, UserRole } from "@prisma/client";
+import { ListingStatus, MechanicalCondition, RegistrationType, Transmission, UserRole } from "@prisma/client";
 import { GetAdminListingsDto } from "./dto/get-admin-listing.dto";
 import { CurrentUser } from "src/auth/decorators/current-user.decorator";
 import type { JwtPayload } from "src/auth/types/jwt-payload.type";
@@ -27,6 +27,8 @@ import {
     ApiQuery,
     ApiResponse,
 } from "@nestjs/swagger";
+import { GetAdminCarListingsDto } from "./dto/get-admin-car.dto";
+import { GetAdminRealEstateListingsDto } from "./dto/get-admin-real-estate.dto";
 
 @ApiTags("Admin - Listings")
 @ApiBearerAuth("access-token")
@@ -76,16 +78,24 @@ export class AdminListingController {
         return this.listingService.getAdminListings(query);
     }
 
+
     // =====================================================
     // 2. GET REAL ESTATE LISTINGS FOR ADMIN
     // =====================================================
     @Get("real-estate")
     @ApiOperation({ summary: "Get real estate listings for admin" })
     @ApiQuery({ name: "status", required: false, enum: ListingStatus })
+    @ApiQuery({ name: "isFeatured", required: false, type: Boolean }) // 🔥 مهم للأدمن
+    @ApiQuery({ name: "isReserved", required: false, type: Boolean }) // 🔥 مهم للأدمن
     @ApiQuery({ name: "search", required: false, type: String })
+    @ApiQuery({ name: "region", required: false, type: String })
+    @ApiQuery({ name: "village", required: false, type: String })
+    @ApiQuery({ name: "minArea", required: false, type: Number })
+    @ApiQuery({ name: "maxArea", required: false, type: Number })
+    @ApiQuery({ name: "ownershipId", required: false, type: String })
     @ApiResponse({ status: 200, description: "Real estate listings fetched successfully" })
-    getAdminRealEstateListings(@Query() query: GetAdminListingsDto) {
-        return this.listingService.getAdminListingsByType("real_estate", query);
+    getAdminRealEstateListings(@Query() query: GetAdminRealEstateListingsDto) {
+        return this.listingService.getAdminListingsByType("real_estate", query as any);
     }
 
     // =====================================================
@@ -94,10 +104,19 @@ export class AdminListingController {
     @Get("cars")
     @ApiOperation({ summary: "Get car listings for admin" })
     @ApiQuery({ name: "status", required: false, enum: ListingStatus })
+    @ApiQuery({ name: "isFeatured", required: false, type: Boolean }) // 🔥 مهم للأدمن
+    @ApiQuery({ name: "isReserved", required: false, type: Boolean }) // 🔥 مهم للأدمن
     @ApiQuery({ name: "search", required: false, type: String })
+    @ApiQuery({ name: "company", required: false, type: String })
+    @ApiQuery({ name: "model", required: false, type: String })
+    @ApiQuery({ name: "minYear", required: false, type: Number })
+    @ApiQuery({ name: "maxYear", required: false, type: Number })
+    @ApiQuery({ name: "transmission", required: false, enum: Transmission }) // 🔥 استخدام Enum لقائمة منسدلة
+    @ApiQuery({ name: "mechanicalCondition", required: false, enum: MechanicalCondition })
+    @ApiQuery({ name: "registrationType", required: false, enum: RegistrationType })
     @ApiResponse({ status: 200, description: "Car listings fetched successfully" })
-    getAdminCarListings(@Query() query: GetAdminListingsDto) {
-        return this.listingService.getAdminListingsByType("car", query);
+    getAdminCarListings(@Query() query: GetAdminCarListingsDto) {
+        return this.listingService.getAdminListingsByType("car", query as any);
     }
 
     // =====================================================
