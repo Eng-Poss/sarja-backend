@@ -170,24 +170,41 @@ export class ListingService {
     
         return this.transactionHelper.deleteListingTransaction(listing);
 
-    }
-    async getAdminListingsByType(
+    }    async getAdminListingsByType(
         type: 'real_estate' | 'car',
-        query: GetAdminListingsDto,
+        query: any, // استخدمنا any هنا لتجنب أخطاء TypeScript إذا كنت تمرر الـ DTOs الجديدة المنفصلة (GetAdminCarListingsDto أو GetAdminRealEstateListingsDto)
     ) {
-        const listings = await this.prisma.listing.findMany({
-            where: {
-                category: {
-                    type,
-                },
-                ...(query.status && { status: query.status }),
-                ...(query.search && {
-                    OR: [
-                        { title: { contains: query.search, mode: 'insensitive' } },
-                        { description: { contains: query.search, mode: 'insensitive' } },
-                    ],
-                }),
+        const where: Prisma.ListingWhereInput = {
+            category: {
+                type,
             },
+        };
+
+        // 1. فلترة حسب الحالة (Status)
+        if (query.status) {
+            where.status = query.status;
+        }
+
+        // 2. 🔥 فلترة حسب التمييز (Featured) - هذا هو الإصلاح الجذري للمشكلة
+        if (query.isFeatured !== undefined) {
+            where.isFeatured = query.isFeatured === 'true' || query.isFeatured === true;
+        }
+
+        // 3. 🔥 فلترة حسب الحجز (Reserved)
+        if (query.isReserved !== undefined) {
+            where.isReserved = query.isReserved === 'true' || query.isReserved === true;
+        }
+
+        // 4. البحث في العنوان أو الوصف
+        if (query.search) {
+            where.OR = [
+                { title: { contains: query.search, mode: 'insensitive' } },
+                { description: { contains: query.search, mode: 'insensitive' } },
+            ];
+        }
+
+        const listings = await this.prisma.listing.findMany({
+            where,
             include: {
                 category: true,
                 user: {
