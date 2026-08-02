@@ -363,7 +363,8 @@ export class ListingService {
             dto.transmission ||
             dto.carClass ||
             dto.mechanicalCondition ||
-            dto.registrationType
+            dto.registrationType ||
+            dto.fuelType 
         ) {
             where.carDetail = {
                 ...(dto.company && { company: { contains: dto.company, mode: 'insensitive' } }),
@@ -374,6 +375,7 @@ export class ListingService {
                 ...(dto.carClass && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
                 ...(dto.mechanicalCondition && { mechanicalCondition: dto.mechanicalCondition }),
                 ...(dto.registrationType && { registrationType: dto.registrationType }),
+                ...(dto.fuelType && { fuelType: dto.fuelType }),
             };
         }
         

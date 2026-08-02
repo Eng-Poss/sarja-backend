@@ -37,7 +37,7 @@ import { ErrorCode } from "src/common/errors/error-codes.enum";
 import { multerConfig } from "src/images/config/multer.config";
 import { GetPublicRealEstateDto } from "./dto/get-public-real-estate.dto";
 import { GetPublicCarDto } from "./dto/get-public-car.dto";
-import { ListingType, Transmission, MechanicalCondition, RegistrationType } from "@prisma/client";
+import { ListingType, Transmission, MechanicalCondition, RegistrationType, FuelType } from "@prisma/client";
 
 @ApiTags("Listings")
 @Controller("listings")
@@ -90,6 +90,7 @@ export class ListingController {
   @ApiQuery({ name: 'carClass', required: false, type: String })
   @ApiQuery({ name: 'mechanicalCondition', required: false, enum: MechanicalCondition })
   @ApiQuery({ name: 'registrationType', required: false, enum: RegistrationType })
+  @ApiQuery({ name: 'fuelType', required: false, enum: FuelType})
   @ApiQuery({ name: 'isFeatured', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })

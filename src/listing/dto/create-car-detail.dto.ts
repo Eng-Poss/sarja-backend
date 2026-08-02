@@ -1,4 +1,4 @@
-import { RegistrationType, Transmission, MechanicalCondition } from '@prisma/client';
+import { RegistrationType, Transmission, MechanicalCondition, FuelType} from '@prisma/client';
 import {
     IsString,
     IsNotEmpty,
@@ -85,6 +85,10 @@ export class CreateCarDetailDto {
     @IsString()
     @IsOptional()
     carClass?:string;
+
+    @IsEnum(FuelType)
+    @IsOptional()
+    fuelType?: FuelType;
 
     @ApiPropertyOptional({
         type:[CreateCarPartDto],

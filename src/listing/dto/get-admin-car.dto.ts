@@ -1,6 +1,6 @@
     import { IsOptional, IsString, IsNumber, IsEnum, IsInt, IsBooleanString } from 'class-validator';
     import { Type } from 'class-transformer';
-    import { ListingStatus, Transmission, MechanicalCondition, RegistrationType } from '@prisma/client';
+    import { ListingStatus, Transmission, MechanicalCondition, RegistrationType, FuelType } from '@prisma/client';
     import { ApiPropertyOptional } from '@nestjs/swagger';
 
     export class GetAdminCarListingsDto {
@@ -48,4 +48,14 @@
     @ApiPropertyOptional({ enum: RegistrationType })
     @IsOptional() @IsEnum(RegistrationType)
     registrationType?: RegistrationType;
+
+    @ApiPropertyOptional({
+        enum: FuelType,
+        example: FuelType.gasoline,
+        description: 'نوع الوقود',
+      })
+      @IsEnum(FuelType)
+      @IsOptional()
+      fuelType?: FuelType;
     }
+    
