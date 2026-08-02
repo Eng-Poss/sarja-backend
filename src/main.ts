@@ -7,6 +7,8 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter'
 import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 
 async function bootstrap() {
@@ -26,6 +28,9 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  app.useGlobalInterceptors(new LoggingInterceptor());
+  app.useGlobalFilters(new AllExceptionsFilter());
+  
   app.useGlobalFilters(
     new HttpExceptionFilter(),
     new PrismaExceptionFilter()
