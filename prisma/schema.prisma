@@ -186,6 +186,15 @@ enum MechanicalCondition {
   used_parts
 }
 
+
+enum FuelType {
+  gasoline
+  electric
+  diesel
+  hybrid
+}
+
+
 model ListingImage {
   id        String @id @default(uuid())
   listingId String @map("listing_id")
@@ -244,6 +253,8 @@ model CarDetail {
   mechanicalCondition MechanicalCondition? @map("mechanical_condition")
 
   usedPartsDetails String? @map("used_parts_details")
+
+  fuelType FuelType?
 
   listing Listing @relation(fields: [listingId], references: [id])
 
