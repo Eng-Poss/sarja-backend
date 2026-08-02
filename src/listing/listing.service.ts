@@ -323,13 +323,19 @@ export class ListingService {
                 listing: listingWithThumbnail,
             },
         };
-    }
-    async getAllListings(dto: GetListingsDto) {
+    }    async getAllListings(dto: any) { // تم تغيير النوع إلى any مؤقتاً لاستيعاب الـ DTOs الجديدة التي تحتوي على categoryType
 
         const where: Prisma.ListingWhereInput = {};
     
         // حالياً نعرض فقط الإعلانات المقبولة
         where.status = ListingStatus.approved;
+
+        // 🔥 هذا هو الإصلاح الجذري: فلترة حسب نوع التصنيف (سيارة أو عقار)
+        if (dto.categoryType) {
+            where.category = {
+                type: dto.categoryType as 'car' | 'real_estate',
+            };
+        }
         
         if (
             dto.ownershipId ||
@@ -339,37 +345,14 @@ export class ListingService {
             dto.village
         ) {
             where.realEstateDetail = {
-                ...(dto.ownershipId && {
-                    ownershipId: dto.ownershipId,
-                }),
-        
-                ...(dto.minArea && {
-                    areaResidential: {
-                        gte: dto.minArea,
-                    },
-                }),
-        
-                ...(dto.maxArea && {
-                    areaResidential: {
-                        lte: dto.maxArea,
-                    },
-                }),
-        
-                ...(dto.region && {
-                    region: {
-                        contains: dto.region,
-                        mode: 'insensitive',
-                    },
-                }),
-        
-                ...(dto.village && {
-                    village: {
-                        contains: dto.village,
-                        mode: 'insensitive',
-                    },
-                }),
+                ...(dto.ownershipId && { ownershipId: dto.ownershipId }),
+                ...(dto.minArea && { areaResidential: { gte: dto.minArea } }),
+                ...(dto.maxArea && { areaResidential: { lte: dto.maxArea } }),
+                ...(dto.region && { region: { contains: dto.region, mode: 'insensitive' } }),
+                ...(dto.village && { village: { contains: dto.village, mode: 'insensitive' } }),
             };
         }
+
         if (
             dto.company ||
             dto.model ||
@@ -380,56 +363,16 @@ export class ListingService {
             dto.mechanicalCondition ||
             dto.registrationType
         ) {
-        
             where.carDetail = {
-        
-                ...(dto.company && {
-                    company: {
-                        contains: dto.company,
-                        mode: 'insensitive',
-                    },
-                }),
-        
-                ...(dto.model && {
-                    model: {
-                        contains: dto.model,
-                        mode: 'insensitive',
-                    },
-                }),
-        
-                ...(dto.minYear && {
-                    year: {
-                        gte: dto.minYear,
-                    },
-                }),
-        
-                ...(dto.maxYear && {
-                    year: {
-                        lte: dto.maxYear,
-                    },
-                }),
-        
-                ...(dto.transmission && {
-                    transmission: dto.transmission,
-                }),
-        
-                ...(dto.carClass && {
-                    carClass: {
-                        contains: dto.carClass,
-                        mode: 'insensitive',
-                    },
-                }),
-        
-                ...(dto.mechanicalCondition && {
-                    mechanicalCondition: dto.mechanicalCondition,
-                }),
-        
-                ...(dto.registrationType && {
-                    registrationType: dto.registrationType,
-                }),
-        
+                ...(dto.company && { company: { contains: dto.company, mode: 'insensitive' } }),
+                ...(dto.model && { model: { contains: dto.model, mode: 'insensitive' } }),
+                ...(dto.minYear && { year: { gte: dto.minYear } }),
+                ...(dto.maxYear && { year: { lte: dto.maxYear } }),
+                ...(dto.transmission && { transmission: dto.transmission }),
+                ...(dto.carClass && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
+                ...(dto.mechanicalCondition && { mechanicalCondition: dto.mechanicalCondition }),
+                ...(dto.registrationType && { registrationType: dto.registrationType }),
             };
-        
         }
         
         if (dto.categoryId) {
@@ -439,117 +382,59 @@ export class ListingService {
         if (dto.listingType) {
             where.listingType = dto.listingType;
         }
-        if(dto.isFeatured !== undefined){
-            where.isFeatured = dto.isFeatured === 'true';
+
+        if (dto.isFeatured !== undefined) {
+            where.isFeatured = dto.isFeatured === 'true' || dto.isFeatured === true;
         }
     
         if (dto.minPrice || dto.maxPrice) {
-    
             where.price = {};
-    
             if (dto.minPrice) {
                 where.price.gte = dto.minPrice;
             }
-    
             if (dto.maxPrice) {
                 where.price.lte = dto.maxPrice;
             }
         }
     
         if (dto.search) {
-    
             where.OR = [
-                {
-                    title: {
-                        contains: dto.search,
-                        mode: 'insensitive',
-                    },
-                },
-                {
-                    description: {
-                        contains: dto.search,
-                        mode: 'insensitive',
-                    },
-                },
+                { title: { contains: dto.search, mode: 'insensitive' } },
+                { description: { contains: dto.search, mode: 'insensitive' } },
             ];
         }
         
         const skip = (dto.page - 1) * dto.limit;
     
         const [listings, total] = await this.prisma.$transaction([
-    
             this.prisma.listing.findMany({
-    
                 where,
-    
                 skip,
-    
                 take: dto.limit,
-    
-                orderBy: {
-                    createdAt: 'desc',
-                },
-    
+                orderBy: { createdAt: 'desc' },
                 include: {
-    
-                    images: {
-                        orderBy: {
-                            orderIndex: 'asc',
-                        },
-                        take: 1,
-                    },
-    
+                    images: { orderBy: { orderIndex: 'asc' }, take: 1 },
                     category: true,
-    
-                    carDetail: {
-                        include: {
-                            parts: true,
-                        },
-                    },
-    
+                    carDetail: { include: { parts: true } },
                     realEstateDetail: true,
-    
-                    user: {
-                        select: {
-                            id: true,
-                            firstName: true,
-                            lastName: true,
-                            phone: true,
-                        },
-                    },
-    
+                    user: { select: { id: true, firstName: true, lastName: true, phone: true } },
                 },
-    
             }),
-    
-            this.prisma.listing.count({
-                where,
-            }),
-    
+            this.prisma.listing.count({ where }),
         ]);
-        const listingsWithThumbnail = listings.map((listing) =>
-            this.addThumbnail(listing)
-        );
+
+        const listingsWithThumbnail = listings.map((listing) => this.addThumbnail(listing));
+        
         return {
-    
             data: {
-    
                 listings: listingsWithThumbnail,
-    
                 pagination: {
-    
                     total,
-    
                     page: dto.page,
-    
                     limit: dto.limit,
-    
                     totalPages: Math.ceil(total / dto.limit),
-    
                 },
-    
             },
-    
         };
     }
     async submitListing(
