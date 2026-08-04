@@ -5,6 +5,11 @@ import { RegisterDto } from './dto/Register.dto';
 import { LoginDto } from './dto/Login.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
+import { WhatsappService } from 'src/whatsapp/whatsapp.service';
+import { randomInt } from 'crypto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 
 
 
@@ -14,6 +19,7 @@ export class AuthService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly jwtService: JwtService,
+        private readonly whatsappService: WhatsappService,
     ){}
     
 
@@ -136,5 +142,104 @@ export class AuthService {
             }    
         };
     }
-
+        async forgotPassword(dto: ForgotPasswordDto) {
+            const user = await this.prisma.user.findUnique({
+            where: { phone: dto.phone },
+            });
+        
+            if (!user) {
+            return {
+                message: 'If the phone exists, a verification code has been sent',
+                data: {},
+            };
+            }
+        
+            const code = randomInt(100000, 999999).toString();
+        
+            const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+        
+            await this.prisma.passwordResetOtp.create({
+            data: {
+                phone: dto.phone,
+                code,
+                expiresAt,
+            },
+            });
+        
+            await this.whatsappService.sendMessage(
+            dto.phone,
+            `رمز إعادة تعيين كلمة المرور هو: ${code}`,
+            );
+        
+            return {
+            message: 'Verification code generated',
+            data: {
+                devCode: code, // يظهر فقط أثناء التطوير
+            },
+            };
+        }
+        
+        async verifyResetCode(dto: VerifyResetCodeDto) {
+            const record = await this.prisma.passwordResetOtp.findFirst({
+            where: {
+                phone: dto.phone,
+                code: dto.code,
+                verified: false,
+            },
+            orderBy: { createdAt: 'desc' },
+            });
+        
+            if (!record) {
+            throw new BadRequestException('Invalid verification code');
+            }
+        
+            if (record.expiresAt < new Date()) {
+            throw new BadRequestException('Verification code has expired');
+            }
+        
+            await this.prisma.passwordResetOtp.update({
+            where: { id: record.id },
+            data: { verified: true },
+            });
+        
+            return {
+            message: 'Code verified successfully',
+            data: {},
+            };
+        }
+        
+        async resetPassword(dto: ResetPasswordDto) {
+            const record = await this.prisma.passwordResetOtp.findFirst({
+            where: {
+                phone: dto.phone,
+                verified: true,
+                expiresAt: { gt: new Date() },
+            },
+            orderBy: { createdAt: 'desc' },
+            });
+        
+            if (!record) {
+            throw new BadRequestException(
+                'Verification required before resetting password',
+            );
+            }
+        
+            const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+        
+            await this.prisma.$transaction([
+            this.prisma.user.update({
+                where: { phone: dto.phone },
+                data: { password: hashedPassword },
+            }),
+        
+            this.prisma.passwordResetOtp.deleteMany({
+                where: { phone: dto.phone },
+            }),
+            ]);
+        
+            return {
+            message: 'Password reset successfully',
+            data: {},
+            };
+        }
 }

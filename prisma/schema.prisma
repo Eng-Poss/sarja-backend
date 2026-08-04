@@ -329,3 +329,13 @@ model RealEstateDetail {
   @@index([region])
   @@map("real_estate_details")
 }
+model PasswordResetOtp {
+  id        String   @id @default(uuid())
+  phone     String
+  code      String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}

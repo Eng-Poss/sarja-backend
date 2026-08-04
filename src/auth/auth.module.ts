@@ -6,6 +6,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/ roles.guard';
+import { WhatsappModule } from 'src/whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { RolesGuard } from './guards/ roles.guard';
       expiresIn: '7d',
     },
   }),
+  WhatsappModule
 ],
   controllers: [AuthController],
   providers: [AuthService,JwtStrategy,JwtAuthGuard,RolesGuard],

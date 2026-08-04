@@ -3,6 +3,9 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/Register.dto';   
 import { LoginDto } from './dto/Login.dto';
 import { ApiOperation, ApiResponse, ApiTags,ApiBody } from '@nestjs/swagger';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 
 
 
@@ -157,6 +160,20 @@ export class AuthController {
         
         return result;
     }   
-    
+        
+        @Post('forgot-password')
+    forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+    }
+
+    @Post('verify-reset-code')
+    verifyResetCode(@Body() dto: VerifyResetCodeDto) {
+    return this.authService.verifyResetCode(dto);
+    }
+
+    @Post('reset-password')
+    resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
+    }
 }
 
