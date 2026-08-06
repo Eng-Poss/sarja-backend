@@ -28,12 +28,13 @@ export class ListingTransactionHelper{
             });
             if(detailType === CategoryType.car)
             {
-                const carDetail = dto.carDetail!;
-            await tx.carDetail.create({
-                    data:{
-                        listingId:listing.id,
-                        ...carDetail,
-                        parts: carDetail.parts?.length ? {create: carDetail.parts}: undefined
+
+                const { parts, ...carDetailData } = dto.carDetail!;
+                
+                await tx.carDetail.create({
+                    data: {
+                        listingId: listing.id,
+                        ...carDetailData, 
                     }
                 })
             }
@@ -94,13 +95,13 @@ export class ListingTransactionHelper{
     
             if (detailType === CategoryType.car && dto.carDetail) {
     
-                const { parts, ...carData } = dto.carDetail;
+                const { parts, ...carDetailData } = dto.carDetail;
     
                 await tx.carDetail.update({
                     where: {
                         listingId: listing.id,
                     },
-                    data: carData,
+                    data: carDetailData,
                 });
     
                 if (parts) {
@@ -122,15 +123,7 @@ export class ListingTransactionHelper{
                             },
                         });
     
-                        await tx.carPart.createMany({
-                            data: parts.map(part => ({
-                                carDetailId: car.id,
-                                partName: part.partName,
-                                condition: part.condition,
-                                notes: part.notes,
-                            })),
-                        });
-    
+
                     }
                 }
             }

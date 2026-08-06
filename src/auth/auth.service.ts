@@ -142,42 +142,64 @@ export class AuthService {
             }    
         };
     }
-        async forgotPassword(dto: ForgotPasswordDto) {
-            const user = await this.prisma.user.findUnique({
+    
+    async forgotPassword(dto: ForgotPasswordDto) {
+        // 1. البحث عن المستخدم
+        const user = await this.prisma.user.findUnique({
             where: { phone: dto.phone },
-            });
-        
-            if (!user) {
-            return {
-                message: 'If the phone exists, a verification code has been sent',
-                data: {},
-            };
-            }
-        
-            const code = randomInt(100000, 999999).toString();
-        
-            const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-        
-            await this.prisma.passwordResetOtp.create({
+        });
+    
+        // رسالة موحدة للأمان (حتى لو الرقم غير موجود)
+        const mockResponse = {
+            message: 'If the phone exists, a verification code has been sent',
+            data: process.env.NODE_ENV === 'development' ? { devCode: '123456' } : {},
+        };
+
+        if (!user) {
+            return mockResponse;
+        }
+    
+        // 🔥 البديل الذكي للـ Rate Limiting:
+        // التحقق مما إذا كان هناك كود غير مُستخدم تم إنشاؤه خلال آخر 5 دقائق
+        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+        const recentOtp = await this.prisma.passwordResetOtp.findFirst({
+            where: {
+                phone: dto.phone,
+                createdAt: { gte: fiveMinutesAgo },
+                verified: false,
+            },
+        });
+
+        if (recentOtp) {
+            throw new BadRequestException('يرجى الانتظار 5 دقائق قبل طلب كود جديد');
+        }
+    
+        // 2. توليد الكود ووقت الانتهاء (10 دقائق)
+        const code = randomInt(100000 + Math.random() * 900000).toString();
+        const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    
+        // 3. حفظ الكود في قاعدة البيانات
+        await this.prisma.passwordResetOtp.create({
             data: {
                 phone: dto.phone,
                 code,
                 expiresAt,
             },
-            });
-        
-            await this.whatsappService.sendMessage(
+        });
+    
+        // 4. إرسال الكود عبر الواتساب
+        await this.whatsappService.sendMessage(
             dto.phone,
-            `رمز إعادة تعيين كلمة المرور هو: ${code}`,
-            );
-        
-            return {
+            `رمز إعادة تعيين كلمة المرور هو: ${code}\nهذا الرمز صالح لمدة 10 دقائق فقط.`,
+        );
+    
+        // 5. إرجاع الرد (مع إخفاء الكود في الإنتاج)
+        return {
             message: 'Verification code generated',
-            data: {
-                devCode: code, // يظهر فقط أثناء التطوير
-            },
-            };
-        }
+            data: process.env.NODE_ENV === 'development' ? { devCode: code } : {},
+        };
+    }
+
         
         async verifyResetCode(dto: VerifyResetCodeDto) {
             const record = await this.prisma.passwordResetOtp.findFirst({

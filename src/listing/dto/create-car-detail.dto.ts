@@ -72,7 +72,8 @@ export class CreateCarDetailDto {
     mechanicalCondition: MechanicalCondition;
 
     @ApiPropertyOptional({
-    description:'Details about replaced or used parts if applicable'
+        description: 'تفاصيل القطع المستعملة أو المستبدلة)',
+        example: 'تم تغيير المحرك والجير في 2023، الإطارات جديدة'
     })
     @IsOptional()
     @IsString()
@@ -90,10 +91,7 @@ export class CreateCarDetailDto {
     @IsOptional()
     fuelType?: FuelType;
 
-    @ApiPropertyOptional({
-        type:[CreateCarPartDto],
-        description:'List of replaced or modified parts'
-    })
+
     @IsOptional()
     @Type(()=> CreateCarPartDto)
     @ValidateNested({each:true})

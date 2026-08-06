@@ -161,7 +161,7 @@ export class AuthController {
         return result;
     }   
         
-        @Post('forgot-password')
+    @Post('forgot-password')
     forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
     }

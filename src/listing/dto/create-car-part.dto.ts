@@ -20,12 +20,10 @@ import {
         @IsNotEmpty()
         partName: string;
     
-        @ApiProperty({
-            enum:PartCondition,
-            example:PartCondition.used
-        })
-        @IsEnum(PartCondition)
-        condition: PartCondition;
+
+        @IsString()
+        @IsNotEmpty()
+        condition: string;
 
         @ApiPropertyOptional({
             example:'Changed in 2025'
