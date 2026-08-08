@@ -297,13 +297,10 @@ export class ListingService {
                         firstName: true,
                         lastName: true,
                         phone: true,
+                        location:true
                     },
                 },
-                carDetail: {
-                    include: {
-                        parts: true,
-                    },
-                },
+                carDetail: true,
                 realEstateDetail: true,
             },
         });
@@ -323,7 +320,8 @@ export class ListingService {
                 listing: listingWithThumbnail,
             },
         };
-    }    async getAllListings(dto: any) { // تم تغيير النوع إلى any مؤقتاً لاستيعاب الـ DTOs الجديدة التي تحتوي على categoryType
+    } 
+    async getAllListings(dto: any) { // تم تغيير النوع إلى any مؤقتاً لاستيعاب الـ DTOs الجديدة التي تحتوي على categoryType
 
         const where: Prisma.ListingWhereInput = {};
     
