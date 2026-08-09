@@ -1,173 +1,163 @@
-import {
-    PrismaClient,
-    CategoryType,
-    CategoryLevel,
-} from '@prisma/client';
+import { PrismaClient, CategoryType, CategoryLevel } from '@prisma/client';
 
-const prisma = new PrismaClient();
+export async function seedCategories(prisma: PrismaClient) {
+    console.log('🏢 جاري إضافة تصنيفات العقارات...');
 
-export async function seedCategories() {
-    console.log('Starting database seeding...');
-
-    // =========================================================================
-    // 1. Real Estate Categories (عقارات)
-    // =========================================================================
-    console.log('Seeding Real Estate categories...');
-
-    const realEstateMain = await prisma.category.upsert({
-        where: { parentId_name: { parentId: '', name: 'Real Estate' } }, // ملاحظة: تأكد من أن الـ Schema يدعم هذا الـ unique أو استخدم findFirst
-        update: {},
-        create: {
-            name: 'Real Estate',
-            type: CategoryType.real_estate,
-            level: CategoryLevel.main,
-        },
+    // 1. العقارات (المستوى الرئيسي - parentId = null)
+    let realEstateMain = await prisma.category.findFirst({
+        where: { name: 'Real Estate', parentId: null },
     });
 
-    // --- أ. سكني (Residential) ---
-    const residentialSub = await prisma.category.upsert({
-        where: { parentId_name: { parentId: realEstateMain.id, name: 'Residential' } },
-        update: {},
-        create: {
-            name: 'Residential',
-            type: CategoryType.real_estate,
-            level: CategoryLevel.sub,
-            parentId: realEstateMain.id,
-        },
+    if (!realEstateMain) {
+        realEstateMain = await prisma.category.create({
+            data: {
+                name: 'Real Estate',
+                type: CategoryType.real_estate,
+                level: CategoryLevel.main,
+            },
+        });
+    }
+
+    // 2. سكني (المستوى الفرعي)
+    let residentialSub = await prisma.category.findFirst({
+        where: { name: 'Residential', parentId: realEstateMain.id },
     });
 
+    if (!residentialSub) {
+        residentialSub = await prisma.category.create({
+            data: {
+                name: 'Residential',
+                type: CategoryType.real_estate,
+                level: CategoryLevel.sub,
+                parentId: realEstateMain.id,
+            },
+        });
+    }
+
+    // 3. تفاصيل السكني
     const residentialDetails = ['Apartment', 'House', 'Villa', 'Roof'];
     for (const name of residentialDetails) {
-        await prisma.category.upsert({
-            where: { parentId_name: { parentId: residentialSub.id, name } },
-            update: {},
-            create: {
-                name,
+        const exists = await prisma.category.findFirst({
+            where: { name, parentId: residentialSub.id },
+        });
+
+        if (!exists) {
+            await prisma.category.create({
+                data: {
+                    name,
+                    type: CategoryType.real_estate,
+                    level: CategoryLevel.detail,
+                    parentId: residentialSub.id,
+                },
+            });
+        }
+    }
+
+    // 4. تجاري
+    let commercialSub = await prisma.category.findFirst({
+        where: { name: 'Commercial', parentId: realEstateMain.id },
+    });
+
+    if (!commercialSub) {
+        commercialSub = await prisma.category.create({
+            data: {
+                name: 'Commercial',
                 type: CategoryType.real_estate,
-                level: CategoryLevel.detail,
-                parentId: residentialSub.id,
+                level: CategoryLevel.sub,
+                parentId: realEstateMain.id,
             },
         });
     }
 
-    // --- ب. تجاري (Commercial) ---
-    const commercialSub = await prisma.category.upsert({
-        where: { parentId_name: { parentId: realEstateMain.id, name: 'Commercial' } },
-        update: {},
-        create: {
-            name: 'Commercial',
-            type: CategoryType.real_estate,
-            level: CategoryLevel.sub,
-            parentId: realEstateMain.id,
-        },
-    });
-
+    // 5. تفاصيل التجاري
     const commercialDetails = ['Shop', 'Office', 'Warehouse'];
     for (const name of commercialDetails) {
-        await prisma.category.upsert({
-            where: { parentId_name: { parentId: commercialSub.id, name } },
-            update: {},
-            create: {
-                name,
+        const exists = await prisma.category.findFirst({
+            where: { name, parentId: commercialSub.id },
+        });
+
+        if (!exists) {
+            await prisma.category.create({
+                data: {
+                    name,
+                    type: CategoryType.real_estate,
+                    level: CategoryLevel.detail,
+                    parentId: commercialSub.id,
+                },
+            });
+        }
+    }
+
+    // 6. زراعي
+    let agriculturalSub = await prisma.category.findFirst({
+        where: { name: 'Agricultural', parentId: realEstateMain.id },
+    });
+
+    if (!agriculturalSub) {
+        agriculturalSub = await prisma.category.create({
+            data: {
+                name: 'Agricultural',
                 type: CategoryType.real_estate,
-                level: CategoryLevel.detail,
-                parentId: commercialSub.id,
+                level: CategoryLevel.sub,
+                parentId: realEstateMain.id,
             },
         });
     }
 
-    // --- ج. زراعي (Agricultural) ---
-    const agriculturalSub = await prisma.category.upsert({
-        where: { parentId_name: { parentId: realEstateMain.id, name: 'Agricultural' } },
-        update: {},
-        create: {
-            name: 'Agricultural',
-            type: CategoryType.real_estate,
-            level: CategoryLevel.sub,
-            parentId: realEstateMain.id,
-        },
-    });
-
+    // 7. تفاصيل الزراعي
     const agriculturalDetails = ['Planted', 'Unplanted', 'Barren Land', 'Reclaimed Land'];
     for (const name of agriculturalDetails) {
-        await prisma.category.upsert({
-            where: { parentId_name: { parentId: agriculturalSub.id, name } },
-            update: {},
-            create: {
-                name,
-                type: CategoryType.real_estate,
-                level: CategoryLevel.detail,
-                parentId: agriculturalSub.id,
-            },
+        const exists = await prisma.category.findFirst({
+            where: { name, parentId: agriculturalSub.id },
         });
+
+        if (!exists) {
+            await prisma.category.create({
+                data: {
+                    name,
+                    type: CategoryType.real_estate,
+                    level: CategoryLevel.detail,
+                    parentId: agriculturalSub.id,
+                },
+            });
+        }
     }
 
-    // =========================================================================
-    // 2. Car Categories (سيارات)
-    // =========================================================================
-    console.log('Seeding Car categories...');
+    console.log('🚗 جاري إضافة تصنيفات السيارات...');
 
-    const carsMain = await prisma.category.upsert({
-        where: { parentId_name: { parentId: '', name: 'Cars' } },
-        update: {},
-        create: {
-            name: 'Cars',
-            type: CategoryType.car,
-            level: CategoryLevel.main,
-        },
+    // 8. السيارات (المستوى الرئيسي - parentId = null)
+    let carsMain = await prisma.category.findFirst({
+        where: { name: 'Cars', parentId: null },
     });
 
-    // إضافة ماركات شائعة في السوق المحلي لتكون البيانات واقعية
-    const carBrands = ['Toyota', 'Hyundai', 'Kia', 'BMW', 'Mercedes-Benz', 'Nissan', 'Suzuki'];
-    
-    for (const name of carBrands) {
-        await prisma.category.upsert({
-            where: { parentId_name: { parentId: carsMain.id, name } },
-            update: {},
-            create: {
-                name,
+    if (!carsMain) {
+        carsMain = await prisma.category.create({
+            data: {
+                name: 'Cars',
                 type: CategoryType.car,
-                level: CategoryLevel.sub,
-                parentId: carsMain.id,
+                level: CategoryLevel.main,
             },
         });
     }
 
-    // =========================================================================
-    // 3. Ownership Statuses (حالات التملك) - حسب الوثيقة
-    // =========================================================================
-    console.log('Seeding Ownership Statuses...');
-
-    const ownershipStatuses = [
-        { name: 'Title Deed', description: 'سند تمليك رسمي' },
-        { name: 'Renunciation', description: 'تنازلات' },
-        { name: 'Shares', description: 'أسهم' },
-        { name: 'Sales Contract', description: 'عقد بيع' },
-        { name: 'Cooperative', description: 'جمعيات سكنية' },
-    ];
-
-    for (const status of ownershipStatuses) {
-        await prisma.ownershipStatus.upsert({
-            where: { name: status.name }, // تأكد أن name هو @unique في الـ Schema
-            update: {},
-            create: {
-                name: status.name,
-                description: status.description,
-            },
+    // 9. ماركات السيارات
+    const carBrands = ['Toyota', 'Hyundai', 'Kia', 'BMW', 'Mercedes-Benz', 'Nissan', 'Suzuki'];
+    for (const name of carBrands) {
+        const exists = await prisma.category.findFirst({
+            where: { name, parentId: carsMain.id },
         });
+
+        if (!exists) {
+            await prisma.category.create({
+                data: {
+                    name,
+                    type: CategoryType.car,
+                    level: CategoryLevel.sub,
+                    parentId: carsMain.id,
+                },
+            });
+        }
     }
 
-    console.log('Database seeding completed successfully!');
-}
-
-// تشغيل السكربت مباشرة إذا تم استدعاء الملف
-if (require.main === module) {
-    seedCategories()
-        .catch((e) => {
-            console.error('Seeding failed:', e);
-            process.exit(1);
-        })
-        .finally(async () => {
-            await prisma.$disconnect();
-        });
+    console.log('✅ تم إضافة التصنيفات بنجاح!');
 }
