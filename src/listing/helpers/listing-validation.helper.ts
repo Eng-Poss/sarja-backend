@@ -74,15 +74,18 @@ public async validateUser(userId:string){
         }
         return category;
     }
-
-    public async validateSubCategory(category: Category,subCategoryId?: string,){
+    public async validateSubCategory(category: Category, subCategoryId?: string) {
         if (!subCategoryId) {
             return;
         }
         
+        // 🔥 1. نجلب التصنيف التفصيلي مع والده (parent) للتحقق من التسلسل الهرمي
         const subCategory = await this.prisma.category.findUnique({
             where: {
                 id: subCategoryId,
+            },
+            include: {
+                parent: true, // ضروري جداً للتحقق من المستوى الثالث
             },
         });
         
@@ -93,10 +96,17 @@ public async validateUser(userId:string){
             });
         }
         
-        if (subCategory.parentId !== category.id) {
+        // 🔥 2. التحقق الذكي من التسلسل الهرمي (يدعم مستويين أو 3 مستويات)
+        // الحالة أ: النظام ذو مستويين (التفصيلي أبوه هو الرئيسي مباشرة)
+        const isDirectChild = subCategory.parentId === category.id;
+        
+        // الحالة ب: النظام ذو 3 مستويات (التفصيلي أبوه فرعي، وجدّه هو الرئيسي)
+        const isGrandChild = subCategory.parent && subCategory.parent.parentId === category.id;
+        
+        if (!isDirectChild && !isGrandChild) {
             throw new BadRequestException({
                 code: ErrorCode.INVALID_SUBCATEGORY,
-                message: "Sub category does not belong to selected category",
+                message: "Sub category does not belong to the selected main category",
             });
         }
         
