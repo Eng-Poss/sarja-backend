@@ -302,9 +302,5 @@ export class CategoryController {
     ){
         return this.catService.deleteCategory(id)
     }
-        // ⚠️ رابط مؤقت للتنظيف - احذفه فوراً بعد الاستخدام
-        @Get('cleanup-temp-car-categories')
-        async cleanupTemp() {
-            return this.catService.cleanupCarSubCategories();
-        }
+
 }
