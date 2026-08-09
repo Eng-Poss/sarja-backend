@@ -221,5 +221,18 @@ export class CategoryService {
         }
     }
 
+        // ⚠️ دالة مؤقتة للتنظيف - يجب حذفها بعد الاستخدام
+        async cleanupCarSubCategories() {
+            const result = await this.prisma.category.deleteMany({
+                where: {
+                    type: 'car',
+                    level: 'sub', // هذا سيحذف Toyota, BMW, Hyundai... إلخ
+                },
+            });
+            return { 
+                message: `تم حذف ${result.count} تصنيف فرعي للسيارات بنجاح!`,
+                remainingMainCategory: 'Cars (Main)'
+            };
+        }
 
 }
