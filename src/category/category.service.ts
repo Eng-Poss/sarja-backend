@@ -19,7 +19,7 @@ export class CategoryService {
         
         if(!dto.parentId){
             // main category
-            level = CategoryLevel.main,
+            level = CategoryLevel.main;
             type = dto.type
         }else {
 

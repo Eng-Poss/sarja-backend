@@ -62,29 +62,28 @@ export class CreateRealEstateDetailDto {
     @IsOptional()
     @Min(1)
     rooms?:number;
+// في ملف CreateRealEstateDetailDto.ts
 
+@ApiPropertyOptional({
+    example: 'As-Suwayda',
+})
+@IsOptional() // ✅ تم التغيير من IsNotEmpty إلى IsOptional
+@IsString()
+region?: string;
 
-    @ApiProperty({
-        example:'As-Suwayda',
+@ApiPropertyOptional({
+    example: 'Salkhad',
+})
+@IsOptional() // ✅ تم التغيير
+@IsString()
+village?: string;
 
-    })
-    @IsString()
-    @IsNotEmpty()
-    region: string;
-
-    @ApiProperty({
-        example:'Salkhad'
-    })
-    @IsString()
-    @IsNotEmpty()
-    village: string;
-
-    @ApiProperty({
-        example:'Main Street'
-    })
-    @IsString()
-    @IsNotEmpty()
-    street:string;
+@ApiPropertyOptional({
+    example: 'Main Street',
+})
+@IsOptional() // ✅ تم التغيير
+@IsString()
+street?: string;
 
     @ApiPropertyOptional({
         example:32.7089
