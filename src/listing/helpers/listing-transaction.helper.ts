@@ -17,37 +17,46 @@ export class ListingTransactionHelper{
         return this.prisma.$transaction(async(tx) => { 
         
             const listing = await tx.listing.create({
-                data:{
+                data: {
                     userId,
-                    title:dto.title,
-                    description:dto.description,
-                    price:dto.price,
-                    categoryId:dto.categoryId,
-                    listingType:dto.listingType,
+                    title: dto.title,
+                    description: dto.description,
+                    price: dto.price,
+                    categoryId: dto.categoryId, // المستوى الأول (مثال: Real Estate)
+                    listingType: dto.listingType,
                 }
             });
-            if(detailType === CategoryType.car)
-            {
-
+            if (detailType === CategoryType.car) {
+                // عزل مصفوفة parts (المهملة حالياً) لمنع أخطاء الـ Type في Prisma
                 const { parts, ...carDetailData } = dto.carDetail!;
                 
                 await tx.carDetail.create({
                     data: {
                         listingId: listing.id,
-                        ...carDetailData, 
+                        ...carDetailData, // يحتوي على usedPartsDetails كنص حر
                     }
-                })
+                });
             }
-            if(detailType === CategoryType.real_estate)
-            {
+            if (detailType === CategoryType.real_estate) {
                 const realEstateDetail = dto.realEstateDetail!;
+                
                 await tx.realEstateDetail.create({
-                    data:{
-                        listingId:listing.id,
-                        ...realEstateDetail
+                    data: {
+                        listingId: listing.id,
+                        subCategoryId: realEstateDetail.subCategoryId, // المستوى الثالث (مثال: Apartment)
+                        ownershipId: realEstateDetail.ownershipId,
+                        areaLand: realEstateDetail.areaLand,
+                        areaResidential: realEstateDetail.areaResidential, // يُحفظ كـ null تلقائياً إذا لم يُرسل (للأراضي الزراعية)
+                        floors: realEstateDetail.floors,
+                        rooms: realEstateDetail.rooms,
+                        region: realEstateDetail.region,
+                        village: realEstateDetail.village,
+                        street: realEstateDetail.street,
+                        latitude: realEstateDetail.latitude,
+                        longitude: realEstateDetail.longitude,
                     }
-                })
-            }
+                });
+            }   
             return {
                 message: 'Listing created successfully',
                 data:{
