@@ -3,7 +3,7 @@ import { PrismaClient, CategoryType, CategoryLevel } from '@prisma/client';
 export async function seedCategories(prisma: PrismaClient) {
     console.log('🏢 جاري إضافة تصنيفات العقارات...');
 
-    // 1. العقارات (المستوى الرئيسي - parentId = null)
+    // 1. العقارات (المستوى الرئيسي)
     let realEstateMain = await prisma.category.findFirst({
         where: { name: 'Real Estate', parentId: null },
     });
@@ -53,7 +53,7 @@ export async function seedCategories(prisma: PrismaClient) {
         }
     }
 
-    // 4. تجاري
+    // 4. تجاري (المستوى الفرعي)
     let commercialSub = await prisma.category.findFirst({
         where: { name: 'Commercial', parentId: realEstateMain.id },
     });
@@ -88,7 +88,7 @@ export async function seedCategories(prisma: PrismaClient) {
         }
     }
 
-    // 6. زراعي
+    // 6. زراعي (المستوى الفرعي)
     let agriculturalSub = await prisma.category.findFirst({
         where: { name: 'Agricultural', parentId: realEstateMain.id },
     });
@@ -123,9 +123,9 @@ export async function seedCategories(prisma: PrismaClient) {
         }
     }
 
-    console.log('🚗 جاري إضافة تصنيفات السيارات...');
+    console.log('🚗 جاري إضافة تصنيف السيارات الرئيسي...');
 
-    // 8. السيارات (المستوى الرئيسي - parentId = null)
+    // 8. السيارات (المستوى الرئيسي فقط)
     let carsMain = await prisma.category.findFirst({
         where: { name: 'Cars', parentId: null },
     });
@@ -140,24 +140,7 @@ export async function seedCategories(prisma: PrismaClient) {
         });
     }
 
-    // 9. ماركات السيارات
-    const carBrands = ['Toyota', 'Hyundai', 'Kia', 'BMW', 'Mercedes-Benz', 'Nissan', 'Suzuki'];
-    for (const name of carBrands) {
-        const exists = await prisma.category.findFirst({
-            where: { name, parentId: carsMain.id },
-        });
+    // ✅ تم حذف حلقة ماركات السيارات (carBrands) تماماً من هنا
 
-        if (!exists) {
-            await prisma.category.create({
-                data: {
-                    name,
-                    type: CategoryType.car,
-                    level: CategoryLevel.sub,
-                    parentId: carsMain.id,
-                },
-            });
-        }
-    }
-
-    console.log('✅ تم إضافة التصنيفات بنجاح!');
+    console.log('✅ تم إضافة التصنيفات بنجاح! (ملاحظة: ماركات السيارات تُرسل كنص String وليست تصنيفات)');
 }
