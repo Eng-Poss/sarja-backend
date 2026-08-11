@@ -94,13 +94,10 @@ import {
       },
     })
   
-    getProfile(@CurrentUser() user: any) {
-      console.log("🔍 محتوى الـ User من الـ Token:", user); // <-- أضف هذا السطر
-      
-      // جرب user.sub أولاً، وإذا لم تعمل جرب user.id
-      const userId = user.sub || user.id; 
-      
-      return this.usersService.getProfile(userId);
+    getProfile(
+      @CurrentUser() user: JwtPayload, 
+    ) {
+      return this.usersService.getProfile(user.sub); 
     }
   
     // =====================================================

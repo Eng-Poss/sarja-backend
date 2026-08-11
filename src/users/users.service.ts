@@ -159,16 +159,22 @@ export class UsersService {
         id: string,
         dto: UpdateUserStatusDto,
     ) {
-    
-        await this.validationHelper.validateUser(id);
-    
+        // 1. نتأكد فقط من أن المستخدم موجود (بدون التحقق من حالته)
+        const existingUser = await this.prisma.user.findUnique({
+            where: { id },
+        });
+
+        if (!existingUser) {
+            throw new NotFoundException({
+                code: ErrorCode.USER_NOT_FOUND,
+                message: 'User not found',
+            });
+        }
+
+        // 2. نسمح للأدمن بتحديث الحالة إلى أي قيمة (active أو suspended)
         const user = await this.prisma.user.update({
-            where: {
-                id,
-            },
-            data: {
-                status: dto.status,
-            },
+            where: { id },
+            data: { status: dto.status },
             select: {
                 id: true,
                 firstName: true,
@@ -176,15 +182,13 @@ export class UsersService {
                 status: true,
             },
         });
-    
+
         return {
             message: 'User status updated successfully',
-            data: {
-                user,
-            },
+            data: { user },
         };
     }
-
+    
     async changePassword(userId:string,dto:ChangePasswordDto){
         const user = await this.prisma.user.findUnique({
             where:{
