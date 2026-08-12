@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ReviewStatus } from '@prisma/client'; // ✅ استيراد ReviewStatus
+import { Prisma, ReviewStatus } from '@prisma/client'; 
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { ReviewValidationHelper } from './helpers/review-validation.helper';
@@ -29,7 +29,7 @@ export class ReviewsService {
           userId,
           rating: dto.rating,
           comment: dto.comment,
-          status: ReviewStatus.pending, // ✅ الحالة الافتراضية: بانتظار الموافقة
+          status: ReviewStatus.pending, 
         },
       });
 
@@ -54,7 +54,7 @@ export class ReviewsService {
   }
 
   // =====================================================
-  // 2. جلب التقييمات (للزوار:只显示 الموافق عليها فقط)
+  // 2. جلب التقييمات (للزوار الموافق عليها فقط)
   // =====================================================
   async getListingReviews(listingId: string) {
     await this.validationHelper.validateListing(listingId);
@@ -62,7 +62,7 @@ export class ReviewsService {
     const reviews = await this.prisma.review.findMany({
       where: {
         listingId,
-        status: ReviewStatus.approved, // ✅ جلب الموافق عليها فقط
+        status: ReviewStatus.approved, 
       },
       include: {
         user: {
@@ -95,7 +95,7 @@ export class ReviewsService {
       where: { id },
       data: {
         ...dto,
-        status: ReviewStatus.pending, // ✅ إعادة التعليق عند التعديل حتى يراجعه الأدمن مجدداً
+        status: ReviewStatus.pending, 
       },
     });
 
@@ -151,7 +151,7 @@ export class ReviewsService {
       data: { status },
     });
 
-    // ✅ تحديث متوسط تقييم الإعلان بناءً على التقييمات الموافق عليها فقط
+    //  تحديث متوسط تقييم الإعلان بناءً على التقييمات الموافق عليها فقط
     await this.updateListingRating(review.listingId);
 
     return {
@@ -167,7 +167,7 @@ export class ReviewsService {
     const aggregation = await this.prisma.review.aggregate({
       where: {
         listingId,
-        status: ReviewStatus.approved, // ✅ احتساب المتوسط للتقييمات الموافق عليها فقط
+        status: ReviewStatus.approved, 
       },
       _avg: { rating: true },
       _count: { rating: true },

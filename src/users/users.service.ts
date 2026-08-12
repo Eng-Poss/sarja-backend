@@ -162,7 +162,6 @@ export class UsersService {
       });
     }
 
-    // 2. نسمح للأدمن بتحديث الحالة إلى أي قيمة (active أو suspended)
     const user = await this.prisma.user.update({
       where: { id },
       data: { status: dto.status },

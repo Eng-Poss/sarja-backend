@@ -1,0 +1,44 @@
+import {
+  Controller,
+  Get,
+  Patch,
+  Param,
+  Body,
+  UseGuards,
+  ParseUUIDPipe,
+  BadRequestException,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { UserRole, ReviewStatus } from '@prisma/client';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ReviewsService } from './reviews.service';
+
+@ApiTags('Admin Reviews')
+@ApiBearerAuth('access-token')
+@Controller('admin/reviews')
+@UseGuards(AuthGuard('jwt'))
+@Roles(UserRole.admin) 
+export class AdminReviewsController {
+  constructor(private readonly reviewsService: ReviewsService) {}
+
+  @Get('pending')
+  @ApiOperation({ summary: 'Get all pending reviews for admin moderation' })
+  getPendingReviews() {
+    return this.reviewsService.getPendingReviews();
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Approve or Reject a review' })
+  moderateReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('status') status: ReviewStatus,
+  ) {
+    if (status !== ReviewStatus.approved && status !== ReviewStatus.rejected) {
+      throw new BadRequestException(
+        'Invalid status. Use "approved" or "rejected"',
+      );
+    }
+    return this.reviewsService.moderateReview(id, status);
+  }
+}

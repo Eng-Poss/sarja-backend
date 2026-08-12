@@ -54,7 +54,6 @@ export class GetPublicRealEstateDto {
   @IsUUID()
   categoryId?: string;
 
-  // 🔥 فلاتر العقارات الخاصة
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

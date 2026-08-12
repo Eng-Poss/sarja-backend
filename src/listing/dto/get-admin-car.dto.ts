@@ -37,7 +37,6 @@ export class GetAdminCarListingsDto {
   @IsString()
   search?: string;
 
-  // فلاتر السيارات
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

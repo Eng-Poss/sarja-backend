@@ -112,7 +112,6 @@ export class ListingController {
     return this.listingService.getCarListings(query);
   }
 
-  // 🔥 هام جداً: المسارات الثابتة المحمية يجب أن تأتي قبل :id
   @Get('mine')
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth('access-token')
@@ -121,7 +120,6 @@ export class ListingController {
     return this.listingService.getMyListings(user.sub);
   }
 
-  // 🔥 المسار الديناميكي يجب أن يكون آخر مسار GET
   @Get(':id')
   @ApiOperation({ summary: 'Get listing details by ID' })
   @ApiParam({ name: 'id', format: 'uuid' })
@@ -136,8 +134,8 @@ export class ListingController {
   @Post()
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth('access-token')
-  @UseInterceptors(FilesInterceptor('images', 20, multerConfig)) // 🔥 قبول حتى 20 صورة
-  @ApiConsumes('multipart/form-data') // 🔥 إعلام Swagger أن هذا النموذج يقبل ملفات ونصوص
+  @UseInterceptors(FilesInterceptor('images', 20, multerConfig)) 
+  @ApiConsumes('multipart/form-data') 
   @ApiOperation({
     summary: 'Create new listing with optional images',
   })
@@ -160,11 +158,10 @@ export class ListingController {
   @ApiResponse({ status: 201, description: 'Listing created successfully' })
   async createListing(
     @CurrentUser() user: JwtPayload,
-    @Body('data') dataString: string, // 🔥 استقبال بيانات الإعلان كـ نص
-    @UploadedFiles() files: Express.Multer.File[], // 🔥 استقبال الصور
+    @Body('data') dataString: string, 
+    @UploadedFiles() files: Express.Multer.File[], 
     @Req() req: any,
   ) {
-    // 1. تحويل النص إلى كائن JSON
     let dto: CreateListingDto;
     try {
       dto = JSON.parse(dataString);
@@ -175,14 +172,12 @@ export class ListingController {
       });
     }
 
-    // 2. استدعاء الدالة الجديدة التي تدمج الإنشاء مع رفع الصور
     const result = await this.listingService.createListingWithImages(
       user.sub,
       dto,
       files,
     );
 
-    // 3. التتبع (Logging)
     const ip = (req.headers['x-forwarded-for'] ||
       req.socket.remoteAddress) as string;
     this.logger.log(

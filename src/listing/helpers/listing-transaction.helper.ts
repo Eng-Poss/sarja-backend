@@ -165,14 +165,12 @@ export class ListingTransactionHelper {
     });
   }
   async deleteListingTransaction(listing: Listing) {
-    // 🔥 الخطوة أ: جلب روابط الصور قبل الحذف (نفس منطقك في deleteImage ولكن للكل)
     const images = await this.prisma.listingImage.findMany({
       where: { listingId: listing.id },
       select: { imageUrl: true },
     });
     const imageUrls = images.map((img) => img.imageUrl);
 
-    // 🔥 الخطوة ب: حذف البيانات من قاعدة البيانات في Transaction (كودك الأصلي الصحيح)
     await this.prisma.$transaction(async (tx) => {
       // حذف قطع السيارة
       const carDetail = await tx.carDetail.findUnique({
@@ -197,8 +195,6 @@ export class ListingTransactionHelper {
       await tx.listing.delete({ where: { id: listing.id } });
     });
 
-    // 🔥 الخطوة ج: حذف الصور من Supabase Storage بعد نجاح حذف قاعدة البيانات
-    // نستخدم Promise.all بدون await هنا حتى لا نبطئ رد الـ API للمستخدم، فالحذف من التخزين يمكن أن يتم في الخلفية بأمان
     if (imageUrls.length > 0) {
       Promise.all(
         imageUrls.map((url) =>

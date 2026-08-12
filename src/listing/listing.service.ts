@@ -49,7 +49,6 @@ export class ListingService {
     dto: CreateListingDto,
     files?: Express.Multer.File[],
   ) {
-    // 1. التحقق من صحة البيانات (نفس منطقك الأصلي 100%)
     await this.validationHelper.validateUser(userId);
     const detailType = this.validationHelper.validateDetailType(dto);
     const category = await this.validationHelper.validateCategory(
@@ -67,7 +66,6 @@ export class ListingService {
       dto.realEstateDetail?.ownershipId,
     );
 
-    // 2. إنشاء الإعلان في قاعدة البيانات (باستخدام الـ Helper الموجود لديك)
     const result = await this.transactionHelper.createListingTransaction(
       userId,
       dto,
@@ -76,7 +74,6 @@ export class ListingService {
     );
     const listingId = result.data.listing.id;
 
-    // 3. إذا كان هناك صور مرفقة، قم برفعها وربطها
     if (files && files.length > 0) {
       if (files.length > 20) {
         throw new BadRequestException({
@@ -85,19 +82,17 @@ export class ListingService {
         });
       }
 
-      // رفع الصور بالتوازي لأداء عالي
       const uploadedImagesData = await Promise.all(
         files.map(async (file, index) => {
           const imageUrl = await this.storageService.uploadImage(file);
           return {
             listingId,
             imageUrl,
-            orderIndex: index, // البدء من 0
+            orderIndex: index,
           };
         }),
       );
 
-      // حفظ روابط الصور في قاعدة البيانات
       await this.prisma.listingImage.createMany({
         data: uploadedImagesData,
       });
@@ -183,34 +178,27 @@ export class ListingService {
 
     return this.transactionHelper.deleteListingTransaction(listing);
   }
-  async getAdminListingsByType(
-    type: 'real_estate' | 'car',
-    query: any, // استخدمنا any هنا لتجنب أخطاء TypeScript إذا كنت تمرر الـ DTOs الجديدة المنفصلة (GetAdminCarListingsDto أو GetAdminRealEstateListingsDto)
-  ) {
+  async getAdminListingsByType(type: 'real_estate' | 'car', query: any) {
     const where: Prisma.ListingWhereInput = {
       category: {
         type,
       },
     };
 
-    // 1. فلترة حسب الحالة (Status)
     if (query.status) {
       where.status = query.status;
     }
 
-    // 2. 🔥 فلترة حسب التمييز (Featured) - هذا هو الإصلاح الجذري للمشكلة
     if (query.isFeatured !== undefined) {
       where.isFeatured =
         query.isFeatured === 'true' || query.isFeatured === true;
     }
 
-    // 3. 🔥 فلترة حسب الحجز (Reserved)
     if (query.isReserved !== undefined) {
       where.isReserved =
         query.isReserved === 'true' || query.isReserved === true;
     }
 
-    // 4. البحث في العنوان أو الوصف
     if (query.search) {
       where.OR = [
         { title: { contains: query.search, mode: 'insensitive' } },
@@ -335,8 +323,6 @@ export class ListingService {
     };
   }
   async getAllListings(dto: any) {
-    // تم تغيير النوع إلى any مؤقتاً لاستيعاب الـ DTOs الجديدة التي تحتوي على categoryType
-
     const where: Prisma.ListingWhereInput = {};
 
     // حالياً نعرض فقط الإعلانات المقبولة
@@ -617,7 +603,6 @@ export class ListingService {
       });
     }
 
-    // التحقق من حالة الإعلان (يمكن تعديل الإعلانات المقبولة والمرفوضة فقط، وليس المؤرشفة)
     if (listing.status === ListingStatus.archived) {
       throw new BadRequestException({
         code: 'INVALID_LISTING_STATUS',

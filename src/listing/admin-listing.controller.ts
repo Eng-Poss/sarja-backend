@@ -119,8 +119,8 @@ export class AdminListingController {
   @Get('real-estate')
   @ApiOperation({ summary: 'Get real estate listings for admin' })
   @ApiQuery({ name: 'status', required: false, enum: ListingStatus })
-  @ApiQuery({ name: 'isFeatured', required: false, type: Boolean }) // 🔥 مهم للأدمن
-  @ApiQuery({ name: 'isReserved', required: false, type: Boolean }) // 🔥 مهم للأدمن
+  @ApiQuery({ name: 'isFeatured', required: false, type: Boolean }) 
+  @ApiQuery({ name: 'isReserved', required: false, type: Boolean }) 
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'region', required: false, type: String })
   @ApiQuery({ name: 'village', required: false, type: String })
@@ -145,14 +145,14 @@ export class AdminListingController {
   @Get('cars')
   @ApiOperation({ summary: 'Get car listings for admin' })
   @ApiQuery({ name: 'status', required: false, enum: ListingStatus })
-  @ApiQuery({ name: 'isFeatured', required: false, type: Boolean }) // 🔥 مهم للأدمن
-  @ApiQuery({ name: 'isReserved', required: false, type: Boolean }) // 🔥 مهم للأدمن
+  @ApiQuery({ name: 'isFeatured', required: false, type: Boolean }) 
+  @ApiQuery({ name: 'isReserved', required: false, type: Boolean }) 
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'company', required: false, type: String })
   @ApiQuery({ name: 'model', required: false, type: String })
   @ApiQuery({ name: 'minYear', required: false, type: Number })
   @ApiQuery({ name: 'maxYear', required: false, type: Number })
-  @ApiQuery({ name: 'transmission', required: false, enum: Transmission }) // 🔥 استخدام Enum لقائمة منسدلة
+  @ApiQuery({ name: 'transmission', required: false, enum: Transmission }) 
   @ApiQuery({
     name: 'mechanicalCondition',
     required: false,
@@ -232,7 +232,7 @@ export class AdminListingController {
   }
 
   // =====================================================
-  // 7. RESTORE ARCHIVED LISTING (هذه كانت مفقودة!)
+  // 7. RESTORE ARCHIVED LISTING 
   // =====================================================
   @Patch(':id/restore')
   @ApiOperation({ summary: 'Restore archived listing' })

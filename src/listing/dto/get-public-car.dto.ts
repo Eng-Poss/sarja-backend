@@ -60,7 +60,6 @@ export class GetPublicCarDto {
   @IsUUID()
   categoryId?: string;
 
-  // 🔥 فلاتر السيارات الخاصة (باستخدام Enums مثل الكود القديم)
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

@@ -65,21 +65,21 @@ export class CreateRealEstateDetailDto {
   @ApiPropertyOptional({
     example: 'As-Suwayda',
   })
-  @IsOptional() // ✅ تم التغيير من IsNotEmpty إلى IsOptional
+  @IsOptional() 
   @IsString()
   region?: string;
 
   @ApiPropertyOptional({
     example: 'Salkhad',
   })
-  @IsOptional() // ✅ تم التغيير
+  @IsOptional() 
   @IsString()
   village?: string;
 
   @ApiPropertyOptional({
     example: 'Main Street',
   })
-  @IsOptional() // ✅ تم التغيير
+  @IsOptional() 
   @IsString()
   street?: string;
 

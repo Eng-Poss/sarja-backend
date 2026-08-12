@@ -79,13 +79,12 @@ export class ListingValidationHelper {
       return;
     }
 
-    // 🔥 1. نجلب التصنيف التفصيلي مع والده (parent) للتحقق من التسلسل الهرمي
     const subCategory = await this.prisma.category.findUnique({
       where: {
         id: subCategoryId,
       },
       include: {
-        parent: true, // ضروري جداً للتحقق من المستوى الثالث
+        parent: true, 
       },
     });
 
@@ -96,11 +95,8 @@ export class ListingValidationHelper {
       });
     }
 
-    // 🔥 2. التحقق الذكي من التسلسل الهرمي (يدعم مستويين أو 3 مستويات)
-    // الحالة أ: النظام ذو مستويين (التفصيلي أبوه هو الرئيسي مباشرة)
     const isDirectChild = subCategory.parentId === category.id;
 
-    // الحالة ب: النظام ذو 3 مستويات (التفصيلي أبوه فرعي، وجدّه هو الرئيسي)
     const isGrandChild =
       subCategory.parent && subCategory.parent.parentId === category.id;
 

@@ -32,7 +32,6 @@ export class GetAdminRealEstateListingsDto {
   @IsString()
   search?: string;
 
-  // فلاتر العقارات
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -60,7 +59,6 @@ export class GetAdminRealEstateListingsDto {
   @IsString()
   ownershipId?: string;
 
-  // ... باقي الحقول ...
 
   @ApiPropertyOptional({
     example: 3,

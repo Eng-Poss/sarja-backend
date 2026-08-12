@@ -1,43 +1,68 @@
 import {
   Controller,
+  Post,
   Get,
-  Param,
   Patch,
+  Delete,
+  Param,
   Body,
   UseGuards,
   ParseUUIDPipe,
-  BadRequestException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Roles } from 'src/auth/decorators/roles.decorator';
-import { UserRole, ReviewStatus } from '@prisma/client'; // ✅ استيراد ReviewStatus
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { ReviewsService } from './reviews.service';
-import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { CreateReviewDto } from './dto/create-review.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import type { JwtPayload } from 'src/auth/types/jwt-payload.type';
+import { UpdateReviewDto } from './dto/ update-review.dto';
 
-@ApiTags('Admin Reviews')
+@ApiTags('Reviews')
 @ApiBearerAuth('access-token')
-@Controller('admin/reviews')
-@UseGuards(AuthGuard('jwt'))
-@Roles(UserRole.admin) // ✅ للأدمن فقط
+@Controller('reviews')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
-  @Get('pending')
-  @ApiOperation({ summary: 'Get all pending reviews for admin moderation' })
-  getPendingReviews() {
-    return this.reviewsService.getPendingReviews();
+  @Post('listings/:listingId')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Create a new review for a listing' })
+  createReview(
+    @Param('listingId', ParseUUIDPipe) listingId: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateReviewDto,
+  ) {
+    return this.reviewsService.createReview(listingId, user.sub, dto);
   }
 
-  @Patch(':id/status')
-  @ApiOperation({ summary: 'Approve or Reject a review' })
-  moderateReview(
+  @Get('listings/:listingId')
+  @ApiOperation({ summary: 'Get all approved reviews for a listing' })
+  getListingReviews(@Param('listingId', ParseUUIDPipe) listingId: string) {
+    return this.reviewsService.getListingReviews(listingId);
+  }
+
+  @Patch(':id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Update your own review' })
+  updateReview(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body('status') status: ReviewStatus, // ✅ يستقبل 'approved' أو 'rejected'
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateReviewDto,
   ) {
-    // التحقق من أن القيمة المدخلة صحيحة
-    if (!Object.values(ReviewStatus).includes(status)) {
-      throw new BadRequestException('Invalid status. Use approved or rejected');
-    }
-    return this.reviewsService.moderateReview(id, status);
+    return this.reviewsService.updateReview(id, user.sub, dto);
+  }
+
+  @Delete(':id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Delete your own review' })
+  deleteReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.reviewsService.deleteReview(id, user.sub);
   }
 }
