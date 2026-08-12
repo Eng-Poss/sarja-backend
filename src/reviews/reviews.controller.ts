@@ -19,7 +19,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 @Controller('admin/reviews')
 @UseGuards(AuthGuard('jwt'))
 @Roles(UserRole.admin) // ✅ للأدمن فقط
-export class AdminReviewsController {
+export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
   @Get('pending')
