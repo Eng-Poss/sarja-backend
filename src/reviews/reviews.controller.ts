@@ -1,221 +1,43 @@
 import {
-    Body,
-    Controller,
-    Delete,
-    Get,
-    Param,
-    ParseUUIDPipe,
-    Patch,
-    Post,
-    UseGuards,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Body,
+  UseGuards,
+  ParseUUIDPipe,
+  BadRequestException,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { UserRole, ReviewStatus } from '@prisma/client'; // ✅ استيراد ReviewStatus
+import { ReviewsService } from './reviews.service';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 
-
-import {
-    AuthGuard
-} from '@nestjs/passport';
-
-
-
-import {
-    ReviewsService
-} from './reviews.service';
-
-
-
-import {
-    CurrentUser
-} from 'src/auth/decorators/current-user.decorator';
-
-
-
-import type {
-    JwtPayload
-} from 'src/auth/types/jwt-payload.type';
-
-
-
-import {
-    CreateReviewDto
-} from './dto/create-review.dto';
-import { UpdateReviewDto } from './dto/ update-review.dto';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
-
-
-
-
-
-@ApiTags('Reviews')
+@ApiTags('Admin Reviews')
 @ApiBearerAuth('access-token')
-@Controller()
+@Controller('admin/reviews')
 @UseGuards(AuthGuard('jwt'))
-export class ReviewsController {
-
-
-
-constructor(
-private readonly reviewsService:ReviewsService,
-){}
-
-
-
-
-
-@ApiOperation({
-    summary: 'Create review for a listing',
-})
-@ApiResponse({
-    status: 201,
-    description: 'Review created successfully',
-})
-@ApiResponse({
-    status: 400,
-    description: 'Review already exists',
-})
-@ApiResponse({
-    status: 404,
-    description: 'Listing not found',
-})
-@Post('listings/:id/reviews')
-createReview(
-
-@Param('id',ParseUUIDPipe) listingId:string,
-
-@CurrentUser() user:JwtPayload,
-
-@Body() dto:CreateReviewDto,
-
-){
-
-
-return this.reviewsService.createReview(
-
-listingId,
-
-user.sub,
-
-dto,
-
-);
-
-
-}
-
-
-
-
-
-@ApiOperation({
-    summary: 'Get listing reviews',
-})
-@ApiResponse({
-    status: 200,
-    description: 'Reviews retrieved successfully',
-})
-@ApiResponse({
-    status: 404,
-    description: 'Listing not found',
-})
-@Get('listings/:id/reviews')
-getReviews(
-
-@Param('id',ParseUUIDPipe) listingId:string,
-
-){
-
-
-return this.reviewsService.getListingReviews(
-listingId
-);
-
-
-}
-
-
-
-
-
-
-@ApiOperation({
-    summary: 'Update review',
-})
-@ApiResponse({
-    status: 200,
-    description: 'Review updated successfully',
-})
-@ApiResponse({
-    status: 403,
-    description: 'You are not allowed to update this review',
-})
-@ApiResponse({
-    status: 404,
-    description: 'Review not found',
-})
-@Patch('reviews/:id')
-
-updateReview(
-
-@Param('id',ParseUUIDPipe) id:string,
-
-@CurrentUser() user:JwtPayload,
-
-@Body() dto:UpdateReviewDto,
-
-){
-
-
-return this.reviewsService.updateReview(
-
-id,
-
-user.sub,
-
-dto,
-
-);
-
-
-}
-
-
-
-
-@ApiOperation({
-    summary: 'Delete review',
-})  
-@ApiResponse({
-    status: 200,
-    description: 'Review deleted successfully',
-})
-@ApiResponse({
-    status: 403,
-    description: 'You are not allowed to delete this review',
-})
-@ApiResponse({
-    status: 404,
-    description: 'Review not found',
-    })
-@Delete('reviews/:id')
-
-deleteReview(
-
-@Param('id',ParseUUIDPipe) id:string,
-
-@CurrentUser() user:JwtPayload,
-
-){
-
-
-return this.reviewsService.deleteReview(
-
-id,
-
-user.sub,
-
-);
-
-
-}
-
-
+@Roles(UserRole.admin) // ✅ للأدمن فقط
+export class AdminReviewsController {
+  constructor(private readonly reviewsService: ReviewsService) {}
+
+  @Get('pending')
+  @ApiOperation({ summary: 'Get all pending reviews for admin moderation' })
+  getPendingReviews() {
+    return this.reviewsService.getPendingReviews();
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Approve or Reject a review' })
+  moderateReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('status') status: ReviewStatus, // ✅ يستقبل 'approved' أو 'rejected'
+  ) {
+    // التحقق من أن القيمة المدخلة صحيحة
+    if (!Object.values(ReviewStatus).includes(status)) {
+      throw new BadRequestException('Invalid status. Use approved or rejected');
+    }
+    return this.reviewsService.moderateReview(id, status);
+  }
 }

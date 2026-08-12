@@ -14,14 +14,14 @@ import {
   BadRequestException,
   UploadedFiles,
   UseInterceptors,
-} from "@nestjs/common";
-import { AuthGuard } from "@nestjs/passport";
-import { ListingService } from "./listing.service";
-import { CurrentUser } from "src/auth/decorators/current-user.decorator";
-import type { JwtPayload } from "src/auth/types/jwt-payload.type";
-import { CreateListingDto } from "./dto/create-listing.dto";
-import { GetListingsDto } from "./dto/get-listing.dto";
-import { UpdateListingDto } from "./dto/update-listing.dto";
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { ListingService } from './listing.service';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import type { JwtPayload } from 'src/auth/types/jwt-payload.type';
+import { CreateListingDto } from './dto/create-listing.dto';
+import { GetListingsDto } from './dto/get-listing.dto';
+import { UpdateListingDto } from './dto/update-listing.dto';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -31,16 +31,22 @@ import {
   ApiQuery,
   ApiResponse,
   ApiTags,
-} from "@nestjs/swagger";
-import { FilesInterceptor } from "@nestjs/platform-express";
-import { ErrorCode } from "src/common/errors/error-codes.enum";
-import { multerConfig } from "src/images/config/multer.config";
-import { GetPublicRealEstateDto } from "./dto/get-public-real-estate.dto";
-import { GetPublicCarDto } from "./dto/get-public-car.dto";
-import { ListingType, Transmission, MechanicalCondition, RegistrationType, FuelType } from "@prisma/client";
+} from '@nestjs/swagger';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { ErrorCode } from 'src/common/errors/error-codes.enum';
+import { multerConfig } from 'src/images/config/multer.config';
+import { GetPublicRealEstateDto } from './dto/get-public-real-estate.dto';
+import { GetPublicCarDto } from './dto/get-public-car.dto';
+import {
+  ListingType,
+  Transmission,
+  MechanicalCondition,
+  RegistrationType,
+  FuelType,
+} from '@prisma/client';
 
-@ApiTags("Listings")
-@Controller("listings")
+@ApiTags('Listings')
+@Controller('listings')
 export class ListingController {
   private readonly logger = new Logger(ListingController.name);
 
@@ -51,7 +57,7 @@ export class ListingController {
   // =========================================================================
 
   @Get()
-  @ApiOperation({ summary: "Get public listings" })
+  @ApiOperation({ summary: 'Get public listings' })
   getAllListings(@Query() query: GetListingsDto) {
     return this.listingService.getAllListings(query);
   }
@@ -67,7 +73,7 @@ export class ListingController {
   @ApiQuery({ name: 'maxArea', required: false, type: Number })
   @ApiQuery({ name: 'region', required: false, type: String })
   @ApiQuery({ name: 'village', required: false, type: String })
-  @ApiQuery({ name: 'rooms', required: false, type: Number})
+  @ApiQuery({ name: 'rooms', required: false, type: Number })
   @ApiQuery({ name: 'isFeatured', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -88,9 +94,17 @@ export class ListingController {
   @ApiQuery({ name: 'maxYear', required: false, type: Number })
   @ApiQuery({ name: 'transmission', required: false, enum: Transmission })
   @ApiQuery({ name: 'carClass', required: false, type: String })
-  @ApiQuery({ name: 'mechanicalCondition', required: false, enum: MechanicalCondition })
-  @ApiQuery({ name: 'registrationType', required: false, enum: RegistrationType })
-  @ApiQuery({ name: 'fuelType', required: false, enum: FuelType})
+  @ApiQuery({
+    name: 'mechanicalCondition',
+    required: false,
+    enum: MechanicalCondition,
+  })
+  @ApiQuery({
+    name: 'registrationType',
+    required: false,
+    enum: RegistrationType,
+  })
+  @ApiQuery({ name: 'fuelType', required: false, enum: FuelType })
   @ApiQuery({ name: 'isFeatured', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -99,19 +113,19 @@ export class ListingController {
   }
 
   // 🔥 هام جداً: المسارات الثابتة المحمية يجب أن تأتي قبل :id
-  @Get("mine")
-  @UseGuards(AuthGuard("jwt"))
-  @ApiBearerAuth("access-token")
-  @ApiOperation({ summary: "Get my listings" })
+  @Get('mine')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get my listings' })
   getMyListings(@CurrentUser() user: JwtPayload) {
     return this.listingService.getMyListings(user.sub);
   }
 
   // 🔥 المسار الديناميكي يجب أن يكون آخر مسار GET
-  @Get(":id")
-  @ApiOperation({ summary: "Get listing details by ID" })
-  @ApiParam({ name: "id", format: "uuid" })
-  getListingById(@Param("id", ParseUUIDPipe) id: string) {
+  @Get(':id')
+  @ApiOperation({ summary: 'Get listing details by ID' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  getListingById(@Param('id', ParseUUIDPipe) id: string) {
     return this.listingService.getListingById(id);
   }
 
@@ -120,12 +134,12 @@ export class ListingController {
   // =========================================================================
 
   @Post()
-  @UseGuards(AuthGuard("jwt"))
-  @ApiBearerAuth("access-token")
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('access-token')
   @UseInterceptors(FilesInterceptor('images', 20, multerConfig)) // 🔥 قبول حتى 20 صورة
   @ApiConsumes('multipart/form-data') // 🔥 إعلام Swagger أن هذا النموذج يقبل ملفات ونصوص
-  @ApiOperation({ 
-    summary: "Create new listing with optional images", 
+  @ApiOperation({
+    summary: 'Create new listing with optional images',
   })
   @ApiBody({
     schema: {
@@ -133,21 +147,22 @@ export class ListingController {
       properties: {
         data: {
           type: 'string',
-          example: '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"company":"Toyota","model":"Corolla","year":2020,"odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}'
+          example:
+            '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"company":"Toyota","model":"Corolla","year":2020,"odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}',
         },
         images: {
           type: 'array',
           items: { type: 'string', format: 'binary' },
-        }
-      }
-    }
+        },
+      },
+    },
   })
-  @ApiResponse({ status: 201, description: "Listing created successfully" })
+  @ApiResponse({ status: 201, description: 'Listing created successfully' })
   async createListing(
     @CurrentUser() user: JwtPayload,
     @Body('data') dataString: string, // 🔥 استقبال بيانات الإعلان كـ نص
     @UploadedFiles() files: Express.Multer.File[], // 🔥 استقبال الصور
-    @Req() req: any
+    @Req() req: any,
   ) {
     // 1. تحويل النص إلى كائن JSON
     let dto: CreateListingDto;
@@ -161,45 +176,74 @@ export class ListingController {
     }
 
     // 2. استدعاء الدالة الجديدة التي تدمج الإنشاء مع رفع الصور
-    const result = await this.listingService.createListingWithImages(user.sub, dto, files);
-    
+    const result = await this.listingService.createListingWithImages(
+      user.sub,
+      dto,
+      files,
+    );
+
     // 3. التتبع (Logging)
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-    this.logger.log(`➕ CREATE_LISTING_WITH_IMAGES | User: ${user.sub} | Listing ID: ${result.data.listing.id} | Images: ${files?.length || 0} | IP: ${ip}`);
-    
+    const ip = (req.headers['x-forwarded-for'] ||
+      req.socket.remoteAddress) as string;
+    this.logger.log(
+      `➕ CREATE_LISTING_WITH_IMAGES | User: ${user.sub} | Listing ID: ${result.data.listing.id} | Images: ${files?.length || 0} | IP: ${ip}`,
+    );
+
     return result;
   }
-  
-  @Patch(":id")
-  @UseGuards(AuthGuard("jwt"))
-  @ApiBearerAuth("access-token")
-  @ApiOperation({ summary: "Update listing" })
-  @ApiParam({ name: "id", format: "uuid" })
-  async updateListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateListingDto, @Req() req: any) {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-    this.logger.log(`✏️ UPDATE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`);
+
+  @Patch(':id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Update listing' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  async updateListing(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateListingDto,
+    @Req() req: any,
+  ) {
+    const ip = (req.headers['x-forwarded-for'] ||
+      req.socket.remoteAddress) as string;
+    this.logger.log(
+      `✏️ UPDATE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
+    );
     return this.listingService.updateListing(id, user.sub, dto);
   }
 
-  @Patch(":id/submit")
-  @UseGuards(AuthGuard("jwt"))
-  @ApiBearerAuth("access-token")
-  @ApiOperation({ summary: "Resubmit rejected listing" })
-  @ApiParam({ name: "id", format: "uuid" })
-  async submitListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Req() req: any) {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-    this.logger.log(`🔄 SUBMIT_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`);
+  @Patch(':id/submit')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Resubmit rejected listing' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  async submitListing(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: any,
+  ) {
+    const ip = (req.headers['x-forwarded-for'] ||
+      req.socket.remoteAddress) as string;
+    this.logger.log(
+      `🔄 SUBMIT_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
+    );
     return this.listingService.submitListing(id, user.sub);
   }
 
-  @Delete(":id")
-  @UseGuards(AuthGuard("jwt"))
-  @ApiBearerAuth("access-token")
-  @ApiOperation({ summary: "Delete listing" })
-  @ApiParam({ name: "id", format: "uuid" })
-  async deleteListing(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload, @Req() req: any) {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-    this.logger.warn(`🗑️ DELETE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`);
+  @Delete(':id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Delete listing' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  async deleteListing(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: any,
+  ) {
+    const ip = (req.headers['x-forwarded-for'] ||
+      req.socket.remoteAddress) as string;
+    this.logger.warn(
+      `🗑️ DELETE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
+    );
     return this.listingService.deleteListing(id, user.sub);
   }
 }

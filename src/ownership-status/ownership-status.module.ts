@@ -4,8 +4,8 @@ import { OwnershipStatusService } from './ownership-status.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
 
 @Module({
-imports: [PrismaModule],
-controllers: [OwnershipStatusController],
-providers: [OwnershipStatusService],
+  imports: [PrismaModule],
+  controllers: [OwnershipStatusController],
+  providers: [OwnershipStatusService],
 })
 export class OwnershipStatusModule {}

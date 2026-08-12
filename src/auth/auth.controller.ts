@@ -1,179 +1,179 @@
-import { Body ,Controller, Post ,Logger,Req} from '@nestjs/common';
+import { Body, Controller, Post, Logger, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { RegisterDto } from './dto/Register.dto';   
+import { RegisterDto } from './dto/Register.dto';
 import { LoginDto } from './dto/Login.dto';
-import { ApiOperation, ApiResponse, ApiTags,ApiBody } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags, ApiBody } from '@nestjs/swagger';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 
-
-
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-    private readonly logger = new Logger(AuthController.name);
+  private readonly logger = new Logger(AuthController.name);
 
-    constructor(
-        private readonly authService: AuthService,
-    ){}
+  constructor(private readonly authService: AuthService) {}
 
-    @Post('register')
-    @ApiOperation({
-        summary:'Create new user account'
-    })
-    @ApiBody({
-        schema:{
-            example:{
-                firstName:"Saeed",
-                middleName:"Ahmad",
-                lastName:"Ali",
-                phone:"0999123456",
-                location:"Swaida",
-                email:"saeed@example.com",
-                password:"Password123"
-            }
-        }
-    })
-    @ApiResponse({
-        status:201,
-        description:'User registered successfully',
-        schema:{
-            example:{
-                message:"User registered successfully",
-                data:{
-                    user:{
-                        id:"7b2f5e9a-xxxx",
-                        firstName:"Saeed",
-                        lastName:"Ali",
-                        phone:"0999123456",
-                        email:"saeed@example.com",
-                        role:"user"
-                    },
-                    accessToken:"jwt_token_here"
-                }
-            }
-        }
-    })
+  @Post('register')
+  @ApiOperation({
+    summary: 'Create new user account',
+  })
+  @ApiBody({
+    schema: {
+      example: {
+        firstName: 'Saeed',
+        middleName: 'Ahmad',
+        lastName: 'Ali',
+        phone: '0999123456',
+        location: 'Swaida',
+        email: 'saeed@example.com',
+        password: 'Password123',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'User registered successfully',
+    schema: {
+      example: {
+        message: 'User registered successfully',
+        data: {
+          user: {
+            id: '7b2f5e9a-xxxx',
+            firstName: 'Saeed',
+            lastName: 'Ali',
+            phone: '0999123456',
+            email: 'saeed@example.com',
+            role: 'user',
+          },
+          accessToken: 'jwt_token_here',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email or phone already exists',
+    schema: {
+      example: {
+        error: {
+          code: 'USER_ALREADY_EXISTS',
+          message: 'Email or phone already exists',
+          statusCode: 409,
+        },
+      },
+    },
+  })
+  async register(@Body() dto: RegisterDto, @Req() req: any) {
+    const result = await this.authService.register(dto);
 
-    @ApiResponse({
-        status:409,
-        description:'Email or phone already exists',
-        schema:{
-            example:{
-                error:{
-                    code:"USER_ALREADY_EXISTS",
-                    message:"Email or phone already exists",
-                    statusCode:409
-                }
-            }
-        }
-    })
-    async register(@Body() dto: RegisterDto,@Req() req: any){
-        const result = await this.authService.register(dto);
-        
-        const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-        this.logger.log(` NEW USER REGISTERED | ID: ${result.data.user.id} | Phone: ${dto.phone} | IP: ${ip}`);
-        
-        return result;
-    }
+    const ip = (req.headers['x-forwarded-for'] ||
+      req.socket.remoteAddress) as string;
+    this.logger.log(
+      ` NEW USER REGISTERED | ID: ${result.data.user.id} | Phone: ${dto.phone} | IP: ${ip}`,
+    );
 
-    @Post('login')
-    @ApiOperation({
-        summary:'Login user and receive JWT token'
-    })
-    @ApiBody({
-        schema:{
-            example:{
-                phone:"0999123456",
-                password:"Password123"
-            }
-        }
-    })
-    @ApiResponse({
-        status: 201,
-        description: 'Just Admin',
-        schema: {
-            example: {
-                message: "Login successful",
-                data: {
-                    user: {
-                        id: "7b2f5e9a-xxxx",
-                        firstName: "Admin",
-                        lastName: "Sarja",
-                        phone: "0999999999",
-                        role: "admin" 
-                    },
-                    accessToken: "jwt_token_here",
-                    
-                    dashboardStats: {
-                        total: 2,
-                        pending: 2,
-                        approved: 0,
-                        featured: 0,
-                        archived: 0
-                    }
-                }
-            }
-        }
-    })  
-    @ApiResponse({
-        status:200,
-        description:'Login successful',
-        schema:{
-            example:{
-                message:"Login successful",
-                data:{
-                    user:{
-                        id:"7b2f5e9a-xxxx",
-                        firstName:"Saeed",
-                        lastName:"Ali",
-                        role:"user"
-                    },
-                    accessToken:"jwt_token_here"
-                }
-            }
-        }
-    })
-    @ApiResponse({
-        status:401,
-        description:'Invalid credentials',
-        schema:{
-            example:{
-                error:{
-                    code:"INVALID_CREDENTIALS",
-                    message:"Invalid phone or password",
-                    statusCode:401
-                }
-            }
-        }
-    })
-    async login(@Body() dto: LoginDto,@Req() req: any){
-        const result = await this.authService.login(dto);
-        
-        const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress) as string;
-        const userAgent = req.headers['user-agent'] || 'Unknown Device';
-        const userId = result.data?.user?.id || 'unknown';
-        const identifier = (dto as any).email || (dto as any).phone || 'unknown';
-        
-        this.logger.log(`LOGIN SUCCESS | User ID: ${userId} | Identifier: ${identifier} | IP: ${ip} | Agent: ${userAgent}`);
-        
-        return result;
-    }   
-        
-    @Post('forgot-password')
-    forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return result;
+  }
+
+  @Post('login')
+  @ApiOperation({
+    summary: 'Login user and receive JWT token',
+  })
+  @ApiBody({
+    schema: {
+      example: {
+        phone: '0999123456',
+        password: 'Password123',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Just Admin',
+    schema: {
+      example: {
+        message: 'Login successful',
+        data: {
+          user: {
+            id: '7b2f5e9a-xxxx',
+            firstName: 'Admin',
+            lastName: 'Sarja',
+            phone: '0999999999',
+            role: 'admin',
+          },
+          accessToken: 'jwt_token_here',
+
+          dashboardStats: {
+            total: 2,
+            pending: 2,
+            approved: 0,
+            featured: 0,
+            archived: 0,
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Login successful',
+    schema: {
+      example: {
+        message: 'Login successful',
+        data: {
+          user: {
+            id: '7b2f5e9a-xxxx',
+            firstName: 'Saeed',
+            lastName: 'Ali',
+            role: 'user',
+          },
+          accessToken: 'jwt_token_here',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Invalid credentials',
+    schema: {
+      example: {
+        error: {
+          code: 'INVALID_CREDENTIALS',
+          message: 'Invalid phone or password',
+          statusCode: 401,
+        },
+      },
+    },
+  })
+  async login(@Body() dto: LoginDto, @Req() req: any) {
+    const result = await this.authService.login(dto);
+
+    const ip = (req.headers['x-forwarded-for'] ||
+      req.socket.remoteAddress) as string;
+    const userAgent = req.headers['user-agent'] || 'Unknown Device';
+    const userId = result.data?.user?.id || 'unknown';
+    const identifier = (dto as any).email || (dto as any).phone || 'unknown';
+
+    this.logger.log(
+      `LOGIN SUCCESS | User ID: ${userId} | Identifier: ${identifier} | IP: ${ip} | Agent: ${userAgent}`,
+    );
+
+    return result;
+  }
+
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
-    }
+  }
 
-    @Post('verify-reset-code')
-    verifyResetCode(@Body() dto: VerifyResetCodeDto) {
+  @Post('verify-reset-code')
+  verifyResetCode(@Body() dto: VerifyResetCodeDto) {
     return this.authService.verifyResetCode(dto);
-    }
+  }
 
-    @Post('reset-password')
-    resetPassword(@Body() dto: ResetPasswordDto) {
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
-    }
+  }
 }
-

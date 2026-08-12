@@ -7,14 +7,9 @@ import { AdminUsersController } from './admin-users.controller';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [UsersController,AdminUsersController,],
-  providers: [
-    UsersService,
-    ListingValidationHelper,
-  ]
+  controllers: [UsersController, AdminUsersController],
+  providers: [UsersService, ListingValidationHelper],
 })
 export class UsersModule {
-  constructor(
-    private readonly validation: ListingValidationHelper,
-  ){}
+  constructor(private readonly validation: ListingValidationHelper) {}
 }

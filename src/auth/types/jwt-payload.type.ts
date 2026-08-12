@@ -1,7 +1,7 @@
-import { UserRole } from "@prisma/client";
+import { UserRole } from '@prisma/client';
 
 export type JwtPayload = {
-    sub: string;
-    phone: string;
-    role: UserRole;
+  sub: string;
+  phone: string;
+  role: UserRole;
 };

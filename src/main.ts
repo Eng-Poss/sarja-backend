@@ -10,14 +10,11 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
-
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.enableCors({
-    origin: [
-      'http://localhost:5173',
-    ],
+    origin: ['http://localhost:5173'],
     credentials: true,
   });
 
@@ -30,57 +27,39 @@ async function bootstrap() {
   );
   app.useGlobalInterceptors(new LoggingInterceptor());
   app.useGlobalFilters(new AllExceptionsFilter());
-  
-  app.useGlobalFilters(
-    new HttpExceptionFilter(),
-    new PrismaExceptionFilter()
-  );
-  app.useStaticAssets(join(process.cwd(), 'uploads'),{
-    prefix:'/uploads/',
+
+  app.useGlobalFilters(new HttpExceptionFilter(), new PrismaExceptionFilter());
+  app.useStaticAssets(join(process.cwd(), 'uploads'), {
+    prefix: '/uploads/',
   });
-const config = new DocumentBuilder()
-  .setTitle('Sarja API')
-  .setDescription(
-      'Real Estate and Cars Marketplace API',
-  )
-  .setVersion('2.0')
-  .addBearerAuth(
+  const config = new DocumentBuilder()
+    .setTitle('Sarja API')
+    .setDescription('Real Estate and Cars Marketplace API')
+    .setVersion('2.0')
+    .addBearerAuth(
       {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'JWT',
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
       },
       'access-token',
-  )
-  .build();
+    )
+    .build();
 
-
-const document = SwaggerModule.createDocument(
-  app,
-  config,
-  {
-      ignoreGlobalPrefix: false,
-  },
-);
-  SwaggerModule.setup(
-  'api/docs',
-  app,
-  document,
-  {
-      customCss: `
+  const document = SwaggerModule.createDocument(app, config, {
+    ignoreGlobalPrefix: false,
+  });
+  SwaggerModule.setup('api/docs', app, document, {
+    customCss: `
           .models {
               display: none !important;
           }
       `,
-  },
-);
-console.log('Starting server...');
+  });
+  console.log('Starting server...');
   await app.listen(process.env.PORT ?? 3000);
 
-  console.log(
-    `Server running on ${process.env.PORT}`
-  );
+  console.log(`Server running on ${process.env.PORT}`);
 }
-
 
 bootstrap();

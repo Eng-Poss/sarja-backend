@@ -4,19 +4,11 @@ import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 import { ReviewValidationHelper } from './helpers/review-validation.helper';
 
-
 @Module({
-    controllers: [
-        ReviewsController,
-    ],
+  controllers: [ReviewsController],
 
-    providers: [
-        ReviewsService,
-        ReviewValidationHelper,
-    ],
+  providers: [ReviewsService, ReviewValidationHelper],
 
-    exports: [
-        ReviewsService,
-    ],
+  exports: [ReviewsService],
 })
 export class ReviewsModule {}

@@ -20,8 +20,7 @@ import { OwnershipStatusModule } from './ownership-status/ownership-status.modul
     CategoryModule,
     ImagesModule,
     ReviewsModule,
-    OwnershipStatusModule
-  
-  ]
+    OwnershipStatusModule,
+  ],
 })
 export class AppModule {}

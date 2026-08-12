@@ -12,19 +12,15 @@ import { WhatsappModule } from 'src/whatsapp/whatsapp.module';
   imports: [
     PassportModule,
     JwtModule.register({
-    secret: process.env.JWT_SECRET,
-    signOptions: {
-      expiresIn: '7d',
-    },
-  }),
-  WhatsappModule
-],
+      secret: process.env.JWT_SECRET,
+      signOptions: {
+        expiresIn: '7d',
+      },
+    }),
+    WhatsappModule,
+  ],
   controllers: [AuthController],
-  providers: [AuthService,JwtStrategy,JwtAuthGuard,RolesGuard],
+  providers: [AuthService, JwtStrategy, JwtAuthGuard, RolesGuard],
   exports: [JwtModule],
 })
-
 export class AuthModule {}
-
-
-
