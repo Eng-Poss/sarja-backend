@@ -341,9 +341,11 @@ export class ListingService {
       dto.maxArea ||
       dto.region ||
       dto.village ||
-      dto.rooms
+      dto.rooms ||
+      dto.subCategoryId
     ) {
       where.realEstateDetail = {
+        ...(dto.subCategoryId && { subCategoryId: dto.subCategoryId }),
         ...(dto.ownershipId && { ownershipId: dto.ownershipId }),
         ...(dto.minArea && { areaResidential: { gte: dto.minArea } }),
         ...(dto.maxArea && { areaResidential: { lte: dto.maxArea } }),

@@ -8,6 +8,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { ReviewValidationHelper } from './helpers/review-validation.helper';
 import { UpdateReviewDto } from './dto/ update-review.dto';
+import { AdminCreateReviewDto } from './dto/admin-create-review.dto';
 
 @Injectable()
 export class ReviewsService {
@@ -182,5 +183,44 @@ export class ReviewsService {
         reviewCount: aggregation._count.rating,
       },
     });
+  }
+
+  async adminCreateReview(dto: AdminCreateReviewDto) {
+    const listing = await this.prisma.listing.findUnique({ where: { id: dto.listingId } });
+    if (!listing) {
+      throw new NotFoundException({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' });
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    try {
+      const review = await this.prisma.review.create({
+        data: {
+          listingId: dto.listingId,
+          userId: dto.userId,
+          rating: dto.rating,
+          comment: dto.comment,
+          status: ReviewStatus.approved,
+        },
+      });
+
+      await this.updateListingRating(dto.listingId);
+
+      return {
+        message: 'Review added successfully by admin',
+        data: { review },
+      };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new BadRequestException({
+          code: 'REVIEW_ALREADY_EXISTS',
+          message: 'This user has already reviewed this listing',
+        });
+      }
+      throw error;
+    }
   }
 }

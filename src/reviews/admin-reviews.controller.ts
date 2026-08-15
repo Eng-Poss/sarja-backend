@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Param,
   Body,
@@ -13,12 +14,13 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { UserRole, ReviewStatus } from '@prisma/client';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ReviewsService } from './reviews.service';
+import { AdminCreateReviewDto } from './dto/admin-create-review.dto';
 
 @ApiTags('Admin Reviews')
 @ApiBearerAuth('access-token')
 @Controller('admin/reviews')
 @UseGuards(AuthGuard('jwt'))
-@Roles(UserRole.admin) 
+@Roles(UserRole.admin)
 export class AdminReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
@@ -40,5 +42,11 @@ export class AdminReviewsController {
       );
     }
     return this.reviewsService.moderateReview(id, status);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Admin manually adds a review to a listing' })
+  async addReview(@Body() dto: AdminCreateReviewDto) {
+    return this.reviewsService.adminCreateReview(dto);
   }
 }

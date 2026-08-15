@@ -54,6 +54,10 @@ export class GetPublicRealEstateDto {
   @IsUUID()
   categoryId?: string;
 
+  @IsOptional()
+  @IsUUID()
+  subCategoryId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -93,4 +97,5 @@ export class GetPublicRealEstateDto {
   @IsInt()
   @Min(1)
   rooms?: number;
+  
 }

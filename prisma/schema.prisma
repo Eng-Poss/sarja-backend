@@ -116,18 +116,16 @@ model ListingImage {
 }
 
 model Review {
-  id        String   @id @default(uuid())
-  listingId String   @map("listing_id")
-  userId    String   @map("user_id")
+  id        String       @id @default(uuid())
+  listingId String       @map("listing_id")
+  userId    String       @map("user_id")
   rating    Int
   comment   String?
-
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
   status    ReviewStatus @default(pending)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  listing   Listing  @relation(fields: [listingId], references: [id])
-  user      User     @relation(fields: [userId], references: [id])
+  listing   Listing      @relation(fields: [listingId], references: [id])
+  user      User         @relation(fields: [userId], references: [id])
 
   @@unique([listingId, userId])
   @@index([listingId])
@@ -208,7 +206,7 @@ model PasswordResetOtp {
   @@index([phone])
 }
 
-enum ReviewStatus{
+enum ReviewStatus {
   pending
   approved
   rejected
