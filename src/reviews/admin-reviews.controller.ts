@@ -8,11 +8,13 @@ import {
   UseGuards,
   ParseUUIDPipe,
   BadRequestException,
+  ParseIntPipe,
+  Query,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { UserRole, ReviewStatus } from '@prisma/client';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { ReviewsService } from './reviews.service';
 import { AdminCreateReviewDto } from './dto/admin-create-review.dto';
 
@@ -45,15 +47,14 @@ export class AdminReviewsController {
   }
 
   @Post()
-  @ApiQuery({ name: 'listingId', required: true, example: 'uuid-here' })
-  @ApiQuery({ name: 'userId', required: true, example: 'uuid-here' })
-  @ApiQuery({ name: 'rating', required: true, example: 5 })
-  @ApiQuery({ name: 'comment', required: false, example: 'Great deal' })
+  @ApiBody({ type: AdminCreateReviewDto }) 
+  
   @ApiResponse({ status: 201, description: 'Review added successfully' })
   @ApiResponse({ status: 400, description: 'Invalid data or duplicate review' })
   @ApiResponse({ status: 404, description: 'Listing or user not found' })
-  @ApiOperation({ summary: 'Admin manually adds a review to a listing' })
-  async addReview(@Body() dto: AdminCreateReviewDto) {
+
+  async addReview(
+    @Body() dto: AdminCreateReviewDto) {
     return this.reviewsService.adminCreateReview(dto);
   }
 }
