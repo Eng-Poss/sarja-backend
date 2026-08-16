@@ -126,29 +126,36 @@ export class CategoryService {
       },
     };
   }
-
   async getAllCategories() {
+    // 1. جلب كل التصنيفات مرتبة
     const categories = await this.prisma.category.findMany({
       orderBy: [
-        {
-          type: 'asc',
-        },
-        {
-          level: 'asc',
-        },
-        {
-          name: 'asc',
-        },
+        { type: 'asc' },
+        { level: 'asc' },
+        { name: 'asc' },
       ],
     });
+
+    // 2. دالة مساعدة لتحويل القائمة المسطحة إلى شجرة هرمية (Nested Tree)
+    const buildTree = (parentId: string | null) => {
+      return categories
+        .filter((cat) => cat.parentId === parentId)
+        .map((cat) => ({
+          ...cat,
+          children: buildTree(cat.id), // هنا يتم ربط الأبناء بالآباء تلقائياً
+        }));
+    };
+
+    // 3. بناء الشجرة بدءاً من الجذر (parentId = null)
+    const hierarchicalTree = buildTree(null);
+
     return {
-      message: 'Categories retrieved successfully',
+      message: 'Categories retrieved successfully in hierarchical tree format',
       data: {
-        categories,
+        categories: hierarchicalTree,
       },
     };
   }
-
   async getCategoryById(id: string) {
     const category = await this.prisma.category.findUnique({
       where: {
