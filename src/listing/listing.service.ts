@@ -325,16 +325,19 @@ export class ListingService {
   async getAllListings(dto: any) {
     const where: Prisma.ListingWhereInput = {};
 
-    // حالياً نعرض فقط الإعلانات المقبولة
+    // 1. الحالة: نعرض فقط الإعلانات المقبولة للعامة
     where.status = ListingStatus.approved;
 
-    // 🔥 هذا هو الإصلاح الجذري: فلترة حسب نوع التصنيف (سيارة أو عقار)
+    // 2. نوع التصنيف (سيارة أو عقار)
     if (dto.categoryType) {
       where.category = {
         type: dto.categoryType as 'car' | 'real_estate',
       };
     }
 
+    // =====================================================
+    // 3. فلاتر العقارات (حسب الوثيقة 9.2)
+    // =====================================================
     if (
       dto.ownershipId ||
       dto.minArea ||
@@ -342,23 +345,41 @@ export class ListingService {
       dto.region ||
       dto.village ||
       dto.rooms ||
+      dto.floors || // ✅ إضافة عدد الطوابق (مذكور في الوثيقة)
       dto.subCategoryId
     ) {
       where.realEstateDetail = {
         ...(dto.subCategoryId && { subCategoryId: dto.subCategoryId }),
         ...(dto.ownershipId && { ownershipId: dto.ownershipId }),
-        ...(dto.minArea && { areaResidential: { gte: dto.minArea } }),
-        ...(dto.maxArea && { areaResidential: { lte: dto.maxArea } }),
-        ...(dto.region && {
-          region: { contains: dto.region, mode: 'insensitive' },
-        }),
-        ...(dto.village && {
-          village: { contains: dto.village, mode: 'insensitive' },
-        }),
+        ...(dto.region && { region: { contains: dto.region, mode: 'insensitive' } }),
+        ...(dto.village && { village: { contains: dto.village, mode: 'insensitive' } }),
         ...(dto.rooms && { rooms: dto.rooms }),
+        ...(dto.floors && { floors: dto.floors }), // ✅ فلتر الطوابق
+        
+        // ✅ الإصلاح الجذري للمساحة: البحث في مساحة السكن OR مساحة الأرض
+        // هذا يضمن أن الأراضي الزراعية والتجارية تظهر عند البحث بالمساحة
+        ...((dto.minArea || dto.maxArea) && {
+          OR: [
+            {
+              areaResidential: {
+                ...(dto.minArea && { gte: Number(dto.minArea) }),
+                ...(dto.maxArea && { lte: Number(dto.maxArea) }),
+              },
+            },
+            {
+              areaLand: {
+                ...(dto.minArea && { gte: Number(dto.minArea) }),
+                ...(dto.maxArea && { lte: Number(dto.maxArea) }),
+              },
+            },
+          ],
+        }),
       };
     }
 
+    // =====================================================
+    // 4. فلاتر السيارات (حسب الوثيقة 9.3)
+    // =====================================================
     if (
       dto.company ||
       dto.model ||
@@ -371,32 +392,27 @@ export class ListingService {
       dto.fuelType
     ) {
       where.carDetail = {
-        ...(dto.company && {
-          company: { contains: dto.company, mode: 'insensitive' },
-        }),
-        ...(dto.model && {
-          model: { contains: dto.model, mode: 'insensitive' },
-        }),
-        ...(dto.minYear && { year: { gte: dto.minYear } }),
-        ...(dto.maxYear && { year: { lte: dto.maxYear } }),
+        ...(dto.company && { company: { contains: dto.company, mode: 'insensitive' } }),
+        ...(dto.model && { model: { contains: dto.model, mode: 'insensitive' } }),
+        ...(dto.minYear && { year: { gte: Number(dto.minYear) } }),
+        ...(dto.maxYear && { year: { lte: Number(dto.maxYear) } }),
         ...(dto.transmission && { transmission: dto.transmission }),
-        ...(dto.carClass && {
-          carClass: { contains: dto.carClass, mode: 'insensitive' },
-        }),
-        ...(dto.mechanicalCondition && {
-          mechanicalCondition: dto.mechanicalCondition,
-        }),
+        ...(dto.carClass && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
+        ...(dto.mechanicalCondition && { mechanicalCondition: dto.mechanicalCondition }),
         ...(dto.registrationType && { registrationType: dto.registrationType }),
-        ...(dto.fuelType && { fuelType: dto.fuelType }),
+        ...(dto.fuelType && { fuelType: dto.fuelType }), // ✅ ميزة إضافية ممتازة
       };
     }
 
+    // =====================================================
+    // 5. الفلاتر العامة (تنطبق على العقارات والسيارات)
+    // =====================================================
     if (dto.categoryId) {
       where.categoryId = dto.categoryId;
     }
 
     if (dto.listingType) {
-      where.listingType = dto.listingType;
+      where.listingType = dto.listingType; // (sale, rent, investment)
     }
 
     if (dto.isFeatured !== undefined) {
@@ -404,13 +420,10 @@ export class ListingService {
     }
 
     if (dto.minPrice || dto.maxPrice) {
-      where.price = {};
-      if (dto.minPrice) {
-        where.price.gte = dto.minPrice;
-      }
-      if (dto.maxPrice) {
-        where.price.lte = dto.maxPrice;
-      }
+      where.price = {
+        ...(dto.minPrice && { gte: Number(dto.minPrice) }),
+        ...(dto.maxPrice && { lte: Number(dto.maxPrice) }),
+      };
     }
 
     if (dto.search) {
@@ -420,13 +433,18 @@ export class ListingService {
       ];
     }
 
-    const skip = (dto.page - 1) * dto.limit;
+    // =====================================================
+    // 6. تنفيذ الاستعلام مع Pagination
+    // =====================================================
+    const page = Number(dto.page) || 1;
+    const limit = Number(dto.limit) || 10;
+    const skip = (page - 1) * limit;
 
     const [listings, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
         where,
         skip,
-        take: dto.limit,
+        take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
           images: { orderBy: { orderIndex: 'asc' }, take: 1 },
@@ -441,22 +459,24 @@ export class ListingService {
       this.prisma.listing.count({ where }),
     ]);
 
-    const listingsWithThumbnail = listings.map((listing) =>
-      this.addThumbnail(listing),
-    );
+    const listingsWithThumbnail = listings.map((listing) => this.addThumbnail(listing));
 
     return {
       data: {
         listings: listingsWithThumbnail,
         pagination: {
           total,
-          page: dto.page,
-          limit: dto.limit,
-          totalPages: Math.ceil(total / dto.limit),
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
         },
       },
     };
   }
+
+
+
+
   async submitListing(id: string, userId: string) {
     return this.statusHelper.submitListing(id, userId);
   }
