@@ -35,7 +35,7 @@ async function bootstrap() {
   const config = new DocumentBuilder()
     .setTitle('Sarja API')
     .setDescription('Real Estate and Cars Marketplace API')
-    .setVersion('2.0')
+    .setVersion('3.0')
     .addBearerAuth(
       {
         type: 'http',

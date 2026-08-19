@@ -163,17 +163,105 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @ApiBody({ 
+    type: ForgotPasswordDto,
+    schema: {
+      example: {
+        phone: '0999123456'
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'تم إنشاء الكود وإرساله',
+    schema: {
+      example: {
+        message: 'Verification code generated',
+        data: {} 
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 400, 
+    description: 'تم طلب كود مؤخراً، يرجى الانتظار',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'يرجى الانتظار 5 دقائق قبل طلب كود جديد'
+      }
+    }
+  })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
   }
 
   @Post('verify-reset-code')
+  @ApiBody({ 
+    type: VerifyResetCodeDto,
+    schema: {
+      example: {
+        phone: '0999123456',
+        code: '123456'
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'تم التحقق من الكود بنجاح',
+    schema: {
+      example: {
+        message: 'Code verified successfully',
+        data: {}
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 400, 
+    description: 'كود غير صحيح أو منتهي الصلاحية',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'Invalid verification code' 
+      }
+    }
+  })
   verifyResetCode(@Body() dto: VerifyResetCodeDto) {
     return this.authService.verifyResetCode(dto);
   }
 
   @Post('reset-password')
+
+  @ApiBody({ 
+    type: ResetPasswordDto,
+    schema: {
+      example: {
+        phone: '0999123456',
+        newPassword: 'NewSecurePassword123!'
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'تم تغيير كلمة المرور بنجاح',
+    schema: {
+      example: {
+        message: 'Password reset successfully',
+        data: {}
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 400, 
+    description: 'لم يتم التحقق من الكود أولاً',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'Verification required before resetting password'
+      }
+    }
+  })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
   }
+  
 }

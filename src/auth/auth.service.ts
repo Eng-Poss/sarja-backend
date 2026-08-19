@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
@@ -18,6 +19,7 @@ import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -258,6 +260,14 @@ export class AuthService {
     return {
       message: 'Password reset successfully',
       data: {},
+    };
+  }
+
+  async logout(userId: string) {
+    this.logger.log(`User logged out | User ID: ${userId}`);
+    
+    return {
+      message: 'Logged out successfully',
     };
   }
 }
