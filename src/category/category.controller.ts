@@ -8,9 +8,8 @@ import { UpdateCategoryDto } from "./dto/update-category.dto";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { RolesGuard } from "src/auth/guards/ roles.guard";
 
-@ApiTags('Categories') 
+@ApiTags('Categories')
 @Controller('categories')
-@UseGuards(JwtAuthGuard) 
 export class CategoryController {
 
     constructor(
@@ -18,15 +17,15 @@ export class CategoryController {
     ) {}
 
     @Post()
+    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles(UserRole.admin)
-    @UseGuards(RolesGuard)
     create(@Body() dto: CreateCategoryDto) {
         return this.catService.createCategory(dto);
     }
 
     @Patch(':id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles(UserRole.admin)
-    @UseGuards(RolesGuard)
     update(
         @Param('id', ParseUUIDPipe) id: string, 
         @Body() dto: UpdateCategoryDto
@@ -35,7 +34,6 @@ export class CategoryController {
     }
 
     @Get()
-    @UseGuards() 
     getAll() {
         return this.catService.getAllCategories();
     }   
@@ -46,8 +44,8 @@ export class CategoryController {
     }
 
     @Delete(':id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles(UserRole.admin)
-    @UseGuards(RolesGuard)
     delete(@Param('id', ParseUUIDPipe) id: string) {
         return this.catService.deleteCategory(id);
     }
