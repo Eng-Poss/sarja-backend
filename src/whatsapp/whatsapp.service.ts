@@ -1,7 +1,7 @@
 import {
-  BadRequestException,
   Injectable,
   InternalServerErrorException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
@@ -17,9 +17,8 @@ export class WhatsappService {
     private readonly config: ConfigService,
   ) {}
 
-
   async sendMessage(phone: string, message: string) {
-    // 1. وضع التطوير (لتوفير رصيد الـ API أثناء البرمجة)
+    // 1. وضع التطوير
     if (this.config.get('WHATSAPP_ENABLED') !== 'true') {
       this.logger.warn(
         `[DEV MODE] WhatsApp skipped | Phone: ${phone} | Message: ${message}`,
@@ -31,48 +30,49 @@ export class WhatsappService {
       };
     }
 
-    // 2. تنسيق الرقم السوري بشكل ذكي وشامل
-    let formattedPhone = phone.replace(/\s+/g, '').replace(/-/g, ''); // إزالة المسافات والشرطات
+    // 2. تنسيق الرقم السوري ليطابق طريقة "بيان ماسترز" (مثال: 963969004610)
+    let formattedPhone = phone.replace(/\s+/g, '').replace(/-/g, '').replace(/\+/g, '');
 
-    if (formattedPhone.startsWith('+963')) {
-      // الرقم صحيح بالفعل (مثال: +963912345678)
-    } else if (formattedPhone.startsWith('09') && formattedPhone.length === 10) {
-      // إزالة الصفر وإضافة المفتاح الدولي (مثال: 0912345678 -> +963912345678)
-      formattedPhone = '+963' + formattedPhone.slice(1);
+    if (formattedPhone.startsWith('09') && formattedPhone.length === 10) {
+      formattedPhone = '963' + formattedPhone.slice(1); // 09... -> 9639...
+    } else if (formattedPhone.startsWith('9639') && formattedPhone.length === 12) {
+      // الرقم صحيح بالفعل
     } else if (formattedPhone.startsWith('9') && formattedPhone.length === 9) {
-      // إضافة المفتاح الدولي مباشرة (مثال: 912345678 -> +963912345678)
-      formattedPhone = '+963' + formattedPhone;
+      formattedPhone = '963' + formattedPhone; // 9... -> 9639...
     } else {
       this.logger.error(`Invalid phone format: ${phone}`);
-      throw new BadRequestException({ // تم التغيير لـ BadRequestException لأنها خطأ من المدخلات
+      throw new BadRequestException({
         code: 'INVALID_PHONE_FORMAT',
-        message: 'صيغة رقم الهاتف غير صحيحة. يجب أن يبدأ بـ 09 أو 9 أو +963',
+        message: 'صيغة رقم الهاتف غير صحيحة',
       });
     }
 
-    const baseUrl = this.config.get<string>('BAYAN_API_URL');
+    const apiUrl = this.config.get<string>('BAYAN_API_URL') || '';
+    if (!apiUrl) {
+      this.logger.error('BAYAN_API_URL is not defined in the configuration');
+      throw new InternalServerErrorException({
+        code: 'MISSING_API_URL',
+        message: 'API URL is missing in the configuration',
+      });
+    }
     const apiKey = this.config.get<string>('BAYAN_API_KEY');
 
     try {
+      // 3. إرسال الطلب بطريقة GET مع Query Parameters (حسب الرابط الذي أرسلوه لك)
       const response = await firstValueFrom(
-        this.http.post(
-          `${baseUrl}/whatsapp/send`, // تأكد من أن هذا هو المسار الصحيح حسب توثيق Bayan
-          {
-            phone: formattedPhone,
+        this.http.get(apiUrl, {
+          params: {
+            api_key: apiKey,
             type: 'text',
-            message,
+            phone: formattedPhone,
+            message: message,
           },
-          {
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        ),
+        }),
       );
 
       this.logger.log(`✅ WhatsApp sent successfully to ${formattedPhone}`);
       return response.data;
+      
     } catch (error: any) {
       this.logger.error(
         `❌ WhatsApp sending failed for ${formattedPhone}`,
@@ -81,7 +81,7 @@ export class WhatsappService {
 
       throw new InternalServerErrorException({
         code: 'WHATSAPP_SEND_FAILED',
-        message: 'فشل في إرسال رسالة الواتساب، يرجى التحقق من الرقم أو المحاولة لاحقاً',
+        message: 'فشل في إرسال رسالة الواتساب، يرجى المحاولة لاحقاً',
       });
     }
   }
