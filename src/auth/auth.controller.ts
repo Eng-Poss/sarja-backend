@@ -164,8 +164,12 @@ export class AuthController {
 
   @Post('forgot-password')
   @ApiBody({ 
-    type: ForgotPasswordDto,
     schema: {
+      type: 'object',
+      properties: {
+        phone: { type: 'string', example: '0999123456'}
+      },
+      required: ['phone'],
       example: {
         phone: '0999123456'
       }
@@ -197,8 +201,13 @@ export class AuthController {
 
   @Post('verify-reset-code')
   @ApiBody({ 
-    type: VerifyResetCodeDto,
     schema: {
+      type: 'object',
+      properties: {
+        phone: { type: 'string', example: '0999123456' },
+        code: { type: 'string', example: '123456'}
+      },
+      required: ['phone', 'code'],
       example: {
         phone: '0999123456',
         code: '123456'
@@ -230,10 +239,14 @@ export class AuthController {
   }
 
   @Post('reset-password')
-
   @ApiBody({ 
-    type: ResetPasswordDto,
     schema: {
+      type: 'object',
+      properties: {
+        phone: { type: 'string', example: '0999123456' },
+        newPassword: { type: 'string', example: 'NewSecurePassword123!'}
+      },
+      required: ['phone', 'newPassword'],
       example: {
         phone: '0999123456',
         newPassword: 'NewSecurePassword123!'
