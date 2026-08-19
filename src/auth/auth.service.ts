@@ -175,7 +175,7 @@ export class AuthService {
       throw new BadRequestException('يرجى الانتظار 5 دقائق قبل طلب كود جديد');
     }
 
-    const code = randomInt(100000 + Math.random() * 900000).toString();
+    const code = randomInt(100000, 999999).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await this.prisma.passwordResetOtp.create({
