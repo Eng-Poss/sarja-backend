@@ -27,15 +27,14 @@ export class AuthService {
     private readonly whatsappService: WhatsappService,
   ) {}
 
-  // ============================================
-  //   إرسال كود التحقق للتسجيل
-  // ============================================
   async sendRegistrationOtp(phone: string) {
-    const existingUser = await this.prisma.user.findUnique({ where: { phone } });
+    const existingUser = await this.prisma.user.findUnique({
+      where: { phone },
+    });
     if (existingUser) {
       throw new ConflictException({
         code: ErrorCode.PHONE_NUMBER_ALREADY_EXISTS,
-        message: 'هذا الرقم مسجل مسبقاً، يرجى تسجيل الدخول',
+        message: 'This phone number is already registered. Please log in.', 
       });
     }
 
@@ -50,19 +49,16 @@ export class AuthService {
     });
 
     if (recentOtp) {
-      throw new BadRequestException('يرجى الانتظار 5 دقائق قبل طلب كود جديد');
+      throw new BadRequestException(
+        'Please wait 5 minutes before requesting a new code.',
+      ); 
     }
 
     const code = randomInt(100000, 999999).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await this.prisma.passwordResetOtp.create({
-      data: {
-        phone,
-        code,
-        expiresAt,
-        purpose: 'REGISTRATION',
-      },
+      data: { phone, code, expiresAt, purpose: 'REGISTRATION' },
     });
 
     await this.whatsappService.sendMessage(
@@ -71,31 +67,23 @@ export class AuthService {
     );
 
     return {
-      message: 'تم إرسال كود التحقق إلى رقم هاتفك',
+      message: 'Verification code sent successfully',
       data: process.env.NODE_ENV === 'development' ? { devCode: code } : {},
     };
   }
 
-  // ============================================
-  //  التحقق من كود التسجيل
-  // ============================================
   async verifyRegistrationCode(phone: string, code: string) {
     const record = await this.prisma.passwordResetOtp.findFirst({
-      where: {
-        phone,
-        code,
-        verified: false,
-        purpose: 'REGISTRATION',
-      },
+      where: { phone, code, verified: false, purpose: 'REGISTRATION' },
       orderBy: { createdAt: 'desc' },
     });
 
     if (!record) {
-      throw new BadRequestException('كود التحقق غير صحيح');
+      throw new BadRequestException('Invalid verification code'); 
     }
 
     if (record.expiresAt < new Date()) {
-      throw new BadRequestException('انتهت صلاحية كود التحقق');
+      throw new BadRequestException('Verification code has expired'); 
     }
 
     await this.prisma.passwordResetOtp.update({
@@ -104,13 +92,49 @@ export class AuthService {
     });
 
     return {
-      message: 'تم التحقق من الرقم بنجاح. يمكنك الآن إكمال التسجيل.',
+      message: 'Phone number verified successfully', // ✅ Dev: English
       data: { phone },
     };
   }
 
-  // ============================================
-  // ============================================
+  async resendRegistrationOtp(phone: string) {
+    const existingOtp = await this.prisma.passwordResetOtp.findFirst({
+      where: { phone, purpose: 'REGISTRATION', verified: false },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!existingOtp) {
+      throw new BadRequestException(
+        'No pending code found. Please request a new one.',
+      ); 
+    }
+
+    const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
+    if (existingOtp.createdAt > oneMinuteAgo) {
+      throw new BadRequestException('Please wait 1 minute before resending.'); // ✅ Dev: English
+    }
+
+    const newCode = randomInt(100000, 999999).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await this.prisma.$transaction([
+      this.prisma.passwordResetOtp.delete({ where: { id: existingOtp.id } }),
+      this.prisma.passwordResetOtp.create({
+        data: { phone, code: newCode, expiresAt, purpose: 'REGISTRATION' },
+      }),
+    ]);
+
+    await this.whatsappService.sendMessage(
+      phone,
+      `رمز التحقق الجديد هو: ${newCode}\nهذا الرمز صالح لمدة 10 دقائق.`,
+    );
+
+    return {
+      message: 'Verification code resent successfully',
+      data: process.env.NODE_ENV === 'development' ? { devCode: newCode } : {},
+    };
+  }
+
   async register(dto: RegisterDto & { code: string }) {
     const record = await this.prisma.passwordResetOtp.findFirst({
       where: {
@@ -123,18 +147,20 @@ export class AuthService {
     });
 
     if (!record) {
-      throw new BadRequestException('كود التحقق غير صحيح أو لم يتم التحقق منه');
+      throw new BadRequestException('Invalid or unverified code'); 
     }
 
     if (record.expiresAt < new Date()) {
-      throw new BadRequestException('انتهت صلاحية كود التحقق');
+      throw new BadRequestException('Verification code has expired');
     }
 
-    const existingUser = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
+    const existingUser = await this.prisma.user.findUnique({
+      where: { phone: dto.phone },
+    });
     if (existingUser) {
       throw new ConflictException({
         code: ErrorCode.PHONE_NUMBER_ALREADY_EXISTS,
-        message: 'Phone number already exists',
+        message: 'Phone number already exists', 
       });
     }
 
@@ -149,14 +175,12 @@ export class AuthService {
         location: dto.location,
         email: dto.email,
         password: hashedPassword,
-        isVerified: true, 
-        tokenVersion: 1, 
+        isVerified: true,
+        tokenVersion: 1,
       },
     });
 
-    await this.prisma.passwordResetOtp.delete({
-      where: { id: record.id },
-    });
+    await this.prisma.passwordResetOtp.delete({ where: { id: record.id } });
 
     const payload = {
       sub: user.id,
@@ -165,20 +189,14 @@ export class AuthService {
       tokenVersion: user.tokenVersion,
     };
     const accessToken = await this.jwtService.signAsync(payload);
-
     const { password, ...safeUser } = user;
 
     return {
-      message: 'تم إنشاء الحساب بنجاح',
-      data: {
-        user: safeUser,
-        accessToken,
-      },
+      message: 'Account created successfully', 
+      data: { user: safeUser, accessToken },
     };
   }
 
-  // ============================================
-  // ============================================
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({
       where: { phone: dto.phone },
@@ -187,14 +205,14 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException({
         code: ErrorCode.INVALID_CREDENTIALS,
-        message: 'Invalid credentials',
+        message: 'Invalid credentials', 
       });
     }
 
     if (!user.isVerified) {
       throw new UnauthorizedException({
         code: 'ACCOUNT_NOT_VERIFIED',
-        message: 'يجب التحقق من رقم هاتفك أولاً',
+        message: 'Please verify your phone number first', 
       });
     }
 
@@ -202,7 +220,7 @@ export class AuthService {
     if (!passwordMatch) {
       throw new UnauthorizedException({
         code: ErrorCode.INVALID_CREDENTIALS,
-        message: 'Invalid credentials',
+        message: 'Invalid credentials', 
       });
     }
 
@@ -212,75 +230,58 @@ export class AuthService {
       role: user.role,
       tokenVersion: user.tokenVersion,
     };
-
     const accessToken = await this.jwtService.signAsync(payload);
     const { password, ...safeUser } = user;
 
     return {
-      message: 'Login successful',
-      data: {
-        user: safeUser,
-        accessToken,
-      },
+      message: 'Login successful', 
+      data: { user: safeUser, accessToken },
     };
   }
 
-  // ============================================
-  // ============================================
   async logout(userId: string) {
     await this.prisma.user.update({
       where: { id: userId },
       data: { tokenVersion: { increment: 1 } },
     });
 
-    this.logger.log(`User logged out and token revoked | User ID: ${userId}`);
+    this.logger.log(`User logged out and token revoked | User ID: ${userId}`); 
 
-    return {
-      message: 'Logged out successfully',
-    };
+    return { message: 'Logged out successfully' }; 
   }
 
-  // ============================================
-  // forgotPassword
-  // ============================================
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.prisma.user.findUnique({
       where: { phone: dto.phone },
     });
-
     const mockResponse = {
-      message: 'If the phone exists, a verification code has been sent',
+      message: 'If the phone exists, a verification code has been sent', 
       data: process.env.NODE_ENV === 'development' ? { devCode: '123456' } : {},
     };
 
-    if (!user) {
-      return mockResponse;
-    }
+    if (!user) return mockResponse;
 
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
     const recentOtp = await this.prisma.passwordResetOtp.findFirst({
       where: {
         phone: dto.phone,
-        purpose: 'RESET_PASSWORD', 
+        purpose: 'RESET_PASSWORD',
         createdAt: { gte: fiveMinutesAgo },
         verified: false,
       },
     });
 
     if (recentOtp) {
-      throw new BadRequestException('يرجى الانتظار 5 دقائق قبل طلب كود جديد');
+      throw new BadRequestException(
+        'Please wait 5 minutes before requesting a new code.',
+      ); 
     }
 
     const code = randomInt(100000, 999999).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await this.prisma.passwordResetOtp.create({
-      data: {
-        phone: dto.phone,
-        code,
-        expiresAt,
-        purpose: 'RESET_PASSWORD',
-      },
+      data: { phone: dto.phone, code, expiresAt, purpose: 'RESET_PASSWORD' },
     });
 
     await this.whatsappService.sendMessage(
@@ -289,47 +290,78 @@ export class AuthService {
     );
 
     return {
-      message: 'Verification code generated',
+      message: 'Verification code generated', 
       data: process.env.NODE_ENV === 'development' ? { devCode: code } : {},
     };
   }
 
-  // ============================================
-  // verifyResetCode 
-  // ============================================
+  async resendResetPasswordOtp(phone: string) {
+    const user = await this.prisma.user.findUnique({ where: { phone } });
+    if (!user) {
+      throw new BadRequestException(
+        'No pending code found. Please request a new one.',
+      ); 
+    }
+
+    const existingOtp = await this.prisma.passwordResetOtp.findFirst({
+      where: { phone, purpose: 'RESET_PASSWORD', verified: false },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!existingOtp) {
+      throw new BadRequestException(
+        'No pending code found. Please request a new one.',
+      ); 
+    }
+
+    const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
+    if (existingOtp.createdAt > oneMinuteAgo) {
+      throw new BadRequestException('Please wait 1 minute before resending.'); 
+    }
+
+    const newCode = randomInt(100000, 999999).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await this.prisma.$transaction([
+      this.prisma.passwordResetOtp.delete({ where: { id: existingOtp.id } }),
+      this.prisma.passwordResetOtp.create({
+        data: { phone, code: newCode, expiresAt, purpose: 'RESET_PASSWORD' },
+      }),
+    ]);
+
+    await this.whatsappService.sendMessage(
+      phone,
+      `رمز إعادة تعيين كلمة المرور الجديد هو: ${newCode}\nهذا الرمز صالح لمدة 10 دقائق فقط.`,
+    );
+
+    return {
+      data: process.env.NODE_ENV === 'development' ? { devCode: newCode } : {},
+    };
+  }
+
   async verifyResetCode(dto: VerifyResetCodeDto) {
     const record = await this.prisma.passwordResetOtp.findFirst({
       where: {
         phone: dto.phone,
         code: dto.code,
         verified: false,
-        purpose: 'RESET_PASSWORD', 
+        purpose: 'RESET_PASSWORD',
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    if (!record) {
-      throw new BadRequestException('Invalid verification code');
-    }
-
-    if (record.expiresAt < new Date()) {
-      throw new BadRequestException('Verification code has expired');
-    }
+    if (!record) throw new BadRequestException('Invalid verification code'); 
+    if (record.expiresAt < new Date())
+      throw new BadRequestException('Verification code has expired'); 
 
     await this.prisma.passwordResetOtp.update({
       where: { id: record.id },
       data: { verified: true },
     });
 
-    return {
-      message: 'Code verified successfully',
-      data: {},
-    };
+    return { message: 'Code verified successfully', data: {} }; 
   }
 
-  // ============================================
-  //resetPassword 
-  // ============================================
   async resetPassword(dto: ResetPasswordDto) {
     const record = await this.prisma.passwordResetOtp.findFirst({
       where: {
@@ -344,7 +376,7 @@ export class AuthService {
     if (!record) {
       throw new BadRequestException(
         'Verification required before resetting password',
-      );
+      ); 
     }
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
@@ -354,26 +386,17 @@ export class AuthService {
         where: { phone: dto.phone },
         data: { password: hashedPassword },
       }),
-      this.prisma.passwordResetOtp.deleteMany({
-        where: { phone: dto.phone },
-      }),
+      this.prisma.passwordResetOtp.deleteMany({ where: { phone: dto.phone } }),
     ]);
 
-    return {
-      message: 'Password reset successfully',
-      data: {},
-    };
+    return { message: 'Password reset successfully', data: {} }; 
   }
 
-  // ============================================
-  //   إحصائيات الأدمن 
-  // ============================================
   async getAdminDashboardStats() {
     const counts = await this.prisma.listing.groupBy({
       by: ['status'],
       _count: { status: true },
     });
-
     const featuredCount = await this.prisma.listing.count({
       where: { isFeatured: true },
     });
@@ -396,62 +419,28 @@ export class AuthService {
     return state;
   }
 
-
-
-  // ============================================
-  //  دالة جديدة: حذف الحساب نهائياً
-  // ============================================
   async deleteAccount(userId: string, password: string) {
-    // 1. جلب المستخدم للتحقق من كلمة المرور
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('User not found'); 
 
-    if (!user) {
-      throw new UnauthorizedException('User not found');
-    }
-
-    // 2. التحقق من كلمة المرور
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
       throw new BadRequestException({
         code: 'INVALID_PASSWORD',
-        message: 'كلمة المرور غير صحيحة',
+        message: 'Incorrect password',
       });
     }
 
-    // 3. حذف جميع البيانات المرتبطة بالمستخدم في Transaction
     await this.prisma.$transaction([
-      // حذف أكواد OTP المرتبطة
-      this.prisma.passwordResetOtp.deleteMany({
-        where: { phone: user.phone },
-      }),
-
-      // حذف المراجعات التي كتبها المستخدم
-      this.prisma.review.deleteMany({
-        where: { userId },
-      }),
-
-      // حذف الإعلانات التابعة للمستخدم
-      this.prisma.listing.deleteMany({
-        where: { userId },
-      }),
-
-      // حذف المكتب المرتبط (إن وجد)
-      this.prisma.office.deleteMany({
-        where: { userId },
-      }),
-
-      // حذف المستخدم نفسه (يجب أن يكون آخر عملية)
-      this.prisma.user.delete({
-        where: { id: userId },
-      }),
+      this.prisma.passwordResetOtp.deleteMany({ where: { phone: user.phone } }),
+      this.prisma.review.deleteMany({ where: { userId } }),
+      this.prisma.listing.deleteMany({ where: { userId } }),
+      this.prisma.office.deleteMany({ where: { userId } }),
+      this.prisma.user.delete({ where: { id: userId } }),
     ]);
 
-    this.logger.log(`Account deleted permanently | User ID: ${userId}`);
+    this.logger.log(`Account deleted permanently | User ID: ${userId}`); 
 
-    return {
-      message: 'تم حذف الحساب نهائياً',
-    };
+    return { message: 'Account permanently deleted' }; 
   }
 }

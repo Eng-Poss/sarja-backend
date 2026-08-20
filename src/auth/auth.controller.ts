@@ -1,4 +1,13 @@
-import { Body, Controller, Post, Logger, Req, Get, UseGuards,Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Post,
+  Logger,
+  Req,
+  Get,
+  UseGuards,
+  Delete,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/Register.dto';
 import { LoginDto } from './dto/Login.dto';
@@ -8,9 +17,9 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 import { UserRole } from '@prisma/client';
 import { Roles } from './decorators/roles.decorator';
-import { RolesGuard } from './guards/ roles.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { DeleteAccountDto } from './dto/delete-account.dto';
+import { RolesGuard } from './guards/ roles.guard';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -20,55 +29,103 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('send-register-otp')
-  // @ApiBody({
-  //   schema: {
-  //     type: 'object',
-  //     properties: {
-  //       phone: { type: 'string', example: '0999123456' }
-  //     },
-  //     required: ['phone'],
-  //     example: { phone: '0999123456' }
-  //   }
-  // })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'تم إرسال الكود',
-  //   schema: { example: { message: 'تم إرسال كود التحقق إلى رقم هاتفك', data: {} } }
-  // // })
-  // @ApiResponse({
-  //   status: 409,
-  //   description: 'الرقم مسجل مسبقاً',
-  //   schema: { example: { statusCode: 409, message: 'هذا الرقم مسجل مسبقاً' } }
-  // })
+  @ApiOperation({ summary: 'Step 1: Request registration verification code' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { phone: { type: 'string', example: '0999123456' } },
+      required: ['phone'],
+      example: { phone: '0999123456' },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Code sent successfully',
+    schema: {
+      example: { message: 'Verification code sent successfully', data: {} },
+    },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Phone already registered',
+    schema: {
+      example: {
+        statusCode: 409,
+        message: 'This phone number is already registered. Please log in.',
+      },
+    },
+  })
   async sendRegisterOtp(@Body('phone') phone: string) {
     return this.authService.sendRegistrationOtp(phone);
   }
 
   @Post('verify-registration-code')
-  // @ApiBody({
-  //   schema: {
-  //     type: 'object',
-  //     properties: {
-  //       phone: { type: 'string', example: '0999123456' },
-  //       code: { type: 'string', example: '123456' }
-  //     },
-  //     required: ['phone', 'code'],
-  //     example: { phone: '0999123456', code: '123456' }
-  //   }
-  // })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'تم التحقق بنجاح',
-  //   schema: { example: { message: 'تم التحقق من الرقم بنجاح', data: { phone: '0999123456' } } }
-  // })
+  @ApiOperation({ summary: 'Step 2: Verify the registration code' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        phone: { type: 'string', example: '0999123456' },
+        code: { type: 'string', example: '123456' },
+      },
+      required: ['phone', 'code'],
+      example: { phone: '0999123456', code: '123456' },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Code verified successfully',
+    schema: {
+      example: {
+        message: 'Phone number verified successfully',
+        data: { phone: '0999123456' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid or expired code',
+    schema: {
+      example: { statusCode: 400, message: 'Invalid verification code' },
+    },
+  })
   async verifyRegistrationCode(@Body() body: { phone: string; code: string }) {
     return this.authService.verifyRegistrationCode(body.phone, body.code);
   }
 
-  @Post('register')
-  @ApiOperation({
-    summary: 'Create new user account',
+  @Post('resend-register-otp')
+  @ApiOperation({ summary: 'Resend registration verification code' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { phone: { type: 'string', example: '0999123456' } },
+      required: ['phone'],
+      example: { phone: '0999123456' },
+    },
   })
+  @ApiResponse({
+    status: 200,
+    description: 'Code resent successfully',
+    schema: {
+      example: { message: 'Verification code resent successfully', data: {} },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Rate limit or no pending code',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'Please wait 1 minute before resending.',
+      },
+    },
+  })
+  async resendRegisterOtp(@Body('phone') phone: string) {
+    return this.authService.resendRegistrationOtp(phone);
+  }
+
+  @Post('register')
+  @ApiOperation({ summary: 'Step 3: Complete registration and create account' })
   @ApiBody({
     schema: {
       example: {
@@ -85,17 +142,15 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: 'User registered successfully',
+    description: 'Account created successfully',
     schema: {
       example: {
-        message: 'User registered successfully',
+        message: 'Account created successfully',
         data: {
           user: {
             id: '7b2f5e9a-xxxx',
             firstName: 'Saeed',
-            lastName: 'Ali',
             phone: '0999123456',
-            email: 'saeed@example.com',
             role: 'user',
           },
           accessToken: 'jwt_token_here',
@@ -105,67 +160,31 @@ export class AuthController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Email or phone already exists',
+    description: 'Phone or email already exists',
     schema: {
       example: {
         error: {
           code: 'USER_ALREADY_EXISTS',
-          message: 'Email or phone already exists',
+          message: 'Phone number already exists',
           statusCode: 409,
         },
       },
     },
   })
-  async register(@Body()dto: RegisterDto & { code: string },  @Req() req: any) {
+  async register(@Body() dto: RegisterDto & { code: string }, @Req() req: any) {
     const result = await this.authService.register(dto);
-
     const ip = (req.headers['x-forwarded-for'] ||
       req.socket.remoteAddress) as string;
     this.logger.log(
-      ` NEW USER REGISTERED | ID: ${result.data.user.id} | Phone: ${dto.phone} | IP: ${ip}`,
+      `NEW USER REGISTERED | ID: ${result.data.user.id} | Phone: ${dto.phone} | IP: ${ip}`,
     );
-
     return result;
   }
 
   @Post('login')
-  @ApiOperation({
-    summary: 'Login user and receive JWT token',
-  })
+  @ApiOperation({ summary: 'Login and receive JWT token' })
   @ApiBody({
-    schema: {
-      example: {
-        phone: '0999123456',
-        password: 'Password123',
-      },
-    },
-  })
-  @ApiResponse({
-    status: 201,
-    description: 'Just Admin',
-    schema: {
-      example: {
-        message: 'Login successful',
-        data: {
-          user: {
-            id: '7b2f5e9a-xxxx',
-            firstName: 'Admin',
-            lastName: 'Sarja',
-            phone: '0999999999',
-            role: 'admin',
-          },
-          accessToken: 'jwt_token_here',
-
-          dashboardStats: {
-            total: 2,
-            pending: 2,
-            approved: 0,
-            featured: 0,
-            archived: 0,
-          },
-        },
-      },
-    },
+    schema: { example: { phone: '0999123456', password: 'Password123' } },
   })
   @ApiResponse({
     status: 200,
@@ -174,12 +193,7 @@ export class AuthController {
       example: {
         message: 'Login successful',
         data: {
-          user: {
-            id: '7b2f5e9a-xxxx',
-            firstName: 'Saeed',
-            lastName: 'Ali',
-            role: 'user',
-          },
+          user: { id: '7b2f5e9a-xxxx', firstName: 'Saeed', role: 'user' },
           accessToken: 'jwt_token_here',
         },
       },
@@ -187,12 +201,12 @@ export class AuthController {
   })
   @ApiResponse({
     status: 401,
-    description: 'Invalid credentials',
+    description: 'Invalid credentials or unverified account',
     schema: {
       example: {
         error: {
           code: 'INVALID_CREDENTIALS',
-          message: 'Invalid phone or password',
+          message: 'Invalid credentials',
           statusCode: 401,
         },
       },
@@ -200,143 +214,144 @@ export class AuthController {
   })
   async login(@Body() dto: LoginDto, @Req() req: any) {
     const result = await this.authService.login(dto);
-
     const ip = (req.headers['x-forwarded-for'] ||
       req.socket.remoteAddress) as string;
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
     const userId = result.data?.user?.id || 'unknown';
-    const identifier = (dto as any).email || (dto as any).phone || 'unknown';
-
     this.logger.log(
-      `LOGIN SUCCESS | User ID: ${userId} | Identifier: ${identifier} | IP: ${ip} | Agent: ${userAgent}`,
+      `LOGIN SUCCESS | User ID: ${userId} | IP: ${ip} | Agent: ${userAgent}`,
     );
-
     return result;
   }
 
   @Post('forgot-password')
-  @ApiBody({ 
+  @ApiOperation({ summary: 'Request password reset code' })
+  @ApiBody({
     schema: {
       type: 'object',
-      properties: {
-        phone: { type: 'string', example: '0999123456'}
-      },
+      properties: { phone: { type: 'string', example: '0999123456' } },
       required: ['phone'],
-      example: {
-        phone: '0999123456'
-      }
-    }
+      example: { phone: '0999123456' },
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'تم إنشاء الكود وإرساله',
-    schema: {
-      example: {
-        message: 'Verification code generated',
-        data: {} 
-      }
-    }
+  @ApiResponse({
+    status: 200,
+    description: 'Code generated',
+    schema: { example: { message: 'Verification code generated', data: {} } },
   })
-  @ApiResponse({ 
-    status: 400, 
-    description: 'تم طلب كود مؤخراً، يرجى الانتظار',
+  @ApiResponse({
+    status: 400,
+    description: 'Rate limit',
     schema: {
       example: {
         statusCode: 400,
-        message: 'يرجى الانتظار 5 دقائق قبل طلب كود جديد'
-      }
-    }
+        message: 'Please wait 5 minutes before requesting a new code.',
+      },
+    },
   })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
   }
 
   @Post('verify-reset-code')
-  @ApiBody({ 
+  @ApiOperation({ summary: 'Verify password reset code' })
+  @ApiBody({
     schema: {
       type: 'object',
       properties: {
         phone: { type: 'string', example: '0999123456' },
-        code: { type: 'string', example: '123456'}
+        code: { type: 'string', example: '123456' },
       },
       required: ['phone', 'code'],
-      example: {
-        phone: '0999123456',
-        code: '123456'
-      }
-    }
+      example: { phone: '0999123456', code: '123456' },
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'تم التحقق من الكود بنجاح',
-    schema: {
-      example: {
-        message: 'Code verified successfully',
-        data: {}
-      }
-    }
+  @ApiResponse({
+    status: 200,
+    description: 'Code verified',
+    schema: { example: { message: 'Code verified successfully', data: {} } },
   })
-  @ApiResponse({ 
-    status: 400, 
-    description: 'كود غير صحيح أو منتهي الصلاحية',
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid or expired code',
     schema: {
-      example: {
-        statusCode: 400,
-        message: 'Invalid verification code' 
-      }
-    }
+      example: { statusCode: 400, message: 'Invalid verification code' },
+    },
   })
   verifyResetCode(@Body() dto: VerifyResetCodeDto) {
     return this.authService.verifyResetCode(dto);
   }
 
   @Post('reset-password')
-  @ApiBody({ 
+  @ApiOperation({ summary: 'Set new password' })
+  @ApiBody({
     schema: {
       type: 'object',
       properties: {
         phone: { type: 'string', example: '0999123456' },
-        newPassword: { type: 'string', example: 'NewSecurePassword123!'}
+        newPassword: { type: 'string', example: 'NewSecurePassword123!' },
       },
       required: ['phone', 'newPassword'],
-      example: {
-        phone: '0999123456',
-        newPassword: 'NewSecurePassword123!'
-      }
-    }
+      example: { phone: '0999123456', newPassword: 'NewSecurePassword123!' },
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'تم تغيير كلمة المرور بنجاح',
-    schema: {
-      example: {
-        message: 'Password reset successfully',
-        data: {}
-      }
-    }
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset successfully',
+    schema: { example: { message: 'Password reset successfully', data: {} } },
   })
-  @ApiResponse({ 
-    status: 400, 
-    description: 'لم يتم التحقق من الكود أولاً',
+  @ApiResponse({
+    status: 400,
+    description: 'Verification required',
     schema: {
       example: {
         statusCode: 400,
-        message: 'Verification required before resetting password'
-      }
-    }
+        message: 'Verification required before resetting password',
+      },
+    },
   })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
   }
-  
 
-
+  @Post('resend-reset-password-otp')
+  @ApiOperation({ summary: 'Resend password reset code' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { phone: { type: 'string', example: '0999123456' } },
+      required: ['phone'],
+      example: { phone: '0999123456' },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Code resent successfully',
+    schema: {
+      example: { message: 'Verification code resent successfully', data: {} },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Rate limit or no pending code',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'Please wait 1 minute before resending.',
+      },
+    },
+  })
+  async resendResetPasswordOtp(@Body('phone') phone: string) {
+    return this.authService.resendResetPasswordOtp(phone);
+  }
 
   @Get('admin/dashboard-stats')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiOperation({ summary: 'Get admin dashboard statistics' })
   @ApiResponse({
     status: 200,
+    description: 'Stats retrieved',
     schema: {
       example: {
         message: 'Dashboard stats retrieved successfully',
@@ -352,47 +367,32 @@ export class AuthController {
   })
   async getDashboardStats() {
     const stats = await this.authService.getAdminDashboardStats();
-    return {
-      message: 'Dashboard stats retrieved successfully',
-      data: stats,
-    };
+    return { message: 'Dashboard stats retrieved successfully', data: stats };
   }
 
   @Delete('account')
   @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Permanently delete user account' })
   @ApiBody({
     type: DeleteAccountDto,
-    schema: {
-      example: {
-        password: 'Password123',
-      },
-    },
+    schema: { example: { password: 'Password123' } },
   })
-  // @ApiResponse({
-  //   status: 200,
-  //   schema: {
-  //     example: {
-  //       message: 'تم حذف الحساب نهائياً',
-  //     },
-  //   },
-  // // })
-  // @ApiResponse({
-  //   status: 400,
-  //   schema: {
-  //     example: {
-  //       statusCode: 400,
-  //       message: 'كلمة المرور غير صحيحة',
-  //     },
-  //   },
-  // })
-  // @ApiResponse({
-  //   status: 401,
-  //   description: 'غير مصرح (التوكن غير صالح)',
-  // })
-  async deleteAccount(
-    @Req() req: any,
-    @Body() dto: DeleteAccountDto,
-  ) {
-    return this.authService.deleteAccount(req.user.sub, dto.password); 
+  @ApiResponse({
+    status: 200,
+    description: 'Account deleted',
+    schema: { example: { message: 'Account permanently deleted' } },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Wrong password',
+    schema: { example: { statusCode: 400, message: 'Incorrect password' } },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized',
+    schema: { example: { statusCode: 401, message: 'Unauthorized' } },
+  })
+  async deleteAccount(@Req() req: any, @Body() dto: DeleteAccountDto) {
+    return this.authService.deleteAccount(req.user.sub, dto.password);
   }
 }
