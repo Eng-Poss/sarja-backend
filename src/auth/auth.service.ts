@@ -104,48 +104,11 @@ export class AuthService {
 
     const { password, ...safeUser } = user;
 
-    let dashboard: {
-      total: number;
-      pending: number;
-      approved: number;
-      featured: number;
-      archived: number;
-    } | null = null;
-
-    if (user.role === 'admin') {
-      const counts = await this.prisma.listing.groupBy({
-        by: ['status'],
-        _count: { status: true },
-      });
-
-      const featuredCount = await this.prisma.listing.count({
-        where: { isFeatured: true },
-      });
-      const state = {
-        total: 0,
-        pending: 0,
-        approved: 0,
-        featured: featuredCount,
-        archived: 0,
-      };
-
-      counts.forEach((item) => {
-        if (item.status === 'pending') state.pending = item._count.status;
-        else if (item.status === 'approved')
-          state.approved = item._count.status;
-        else if (item.status === 'archived')
-          state.archived = item._count.status;
-
-        state.total += item._count.status;
-      });
-      dashboard = state;
-    }
     return {
       message: 'Login successful',
       data: {
         user: safeUser,
-        accessToken,
-        ...(dashboard && { dashboardStats: dashboard }),
+        accessToken
       },
     };
   }
@@ -270,4 +233,36 @@ export class AuthService {
       message: 'Logged out successfully',
     };
   }
+
+
+    async getAdminDashboardStats() {
+      const counts = await this.prisma.listing.groupBy({
+        by: ['status'],
+        _count: { status: true },
+      });
+  
+      const featuredCount = await this.prisma.listing.count({
+        where: { isFeatured: true },
+      });
+  
+      const state = {
+        total: 0,
+        pending: 0,
+        approved: 0,
+        featured: featuredCount,
+        archived: 0,
+      };
+  
+      counts.forEach((item) => {
+        if (item.status === 'pending') state.pending = item._count.status;
+        else if (item.status === 'approved')
+          state.approved = item._count.status;
+        else if (item.status === 'archived')
+          state.archived = item._count.status;
+  
+        state.total += item._count.status;
+      });
+  
+      return state;
+    }
 }

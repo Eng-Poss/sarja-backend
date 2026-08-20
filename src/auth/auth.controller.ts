@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Logger, Req } from '@nestjs/common';
+import { Body, Controller, Post, Logger, Req, Get, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/Register.dto';
 import { LoginDto } from './dto/Login.dto';
@@ -6,6 +6,10 @@ import { ApiOperation, ApiResponse, ApiTags, ApiBody } from '@nestjs/swagger';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
+import { UserRole } from '@prisma/client';
+import { Roles } from './decorators/roles.decorator';
+import { RolesGuard } from './guards/ roles.guard';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -277,4 +281,32 @@ export class AuthController {
     return this.authService.resetPassword(dto);
   }
   
+
+
+
+  @Get('admin/dashboard-stats')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.admin)
+  @ApiResponse({
+    status: 200,
+    schema: {
+      example: {
+        message: 'Dashboard stats retrieved successfully',
+        data: {
+          total: 150,
+          pending: 10,
+          approved: 130,
+          featured: 5,
+          archived: 5,
+        },
+      },
+    },
+  })
+  async getDashboardStats() {
+    const stats = await this.authService.getAdminDashboardStats();
+    return {
+      message: 'Dashboard stats retrieved successfully',
+      data: stats,
+    };
+  }
 }
