@@ -393,6 +393,6 @@ export class AuthController {
     @Req() req: any,
     @Body() dto: DeleteAccountDto,
   ) {
-    return this.authService.deleteAccount(req.user.userId, dto.password);
+    return this.authService.deleteAccount(req.user.sub, dto.password); 
   }
 }
