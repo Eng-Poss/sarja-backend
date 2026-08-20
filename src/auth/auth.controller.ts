@@ -360,10 +360,6 @@ export class AuthController {
 
   @Delete('account')
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({
-    summary: 'حذف الحساب نهائياً',
-    description: 'يقوم بحذف الحساب وجميع البيانات المرتبطة به (الإعلانات، المراجعات، المكتب). يتطلب تأكيد كلمة المرور الحالية.',
-  })
   @ApiBody({
     type: DeleteAccountDto,
     schema: {
@@ -372,28 +368,27 @@ export class AuthController {
       },
     },
   })
-  @ApiResponse({
-    status: 200,
-    schema: {
-      example: {
-        message: 'تم حذف الحساب نهائياً',
-      },
-    },
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'كلمة المرور غير صحيحة',
-    schema: {
-      example: {
-        statusCode: 400,
-        message: 'كلمة المرور غير صحيحة',
-      },
-    },
-  })
-  @ApiResponse({
-    status: 401,
-    description: 'غير مصرح (التوكن غير صالح)',
-  })
+  // @ApiResponse({
+  //   status: 200,
+  //   schema: {
+  //     example: {
+  //       message: 'تم حذف الحساب نهائياً',
+  //     },
+  //   },
+  // // })
+  // @ApiResponse({
+  //   status: 400,
+  //   schema: {
+  //     example: {
+  //       statusCode: 400,
+  //       message: 'كلمة المرور غير صحيحة',
+  //     },
+  //   },
+  // })
+  // @ApiResponse({
+  //   status: 401,
+  //   description: 'غير مصرح (التوكن غير صالح)',
+  // })
   async deleteAccount(
     @Req() req: any,
     @Body() dto: DeleteAccountDto,
