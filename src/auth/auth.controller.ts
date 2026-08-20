@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Logger, Req, Get, UseGuards } from '@nestjs/common';
+import { Body, Controller, Post, Logger, Req, Get, UseGuards,Delete } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/Register.dto';
 import { LoginDto } from './dto/Login.dto';
@@ -10,6 +10,7 @@ import { UserRole } from '@prisma/client';
 import { Roles } from './decorators/roles.decorator';
 import { RolesGuard } from './guards/ roles.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -17,6 +18,52 @@ export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
   constructor(private readonly authService: AuthService) {}
+
+  @Post('send-register-otp')
+  // @ApiBody({
+  //   schema: {
+  //     type: 'object',
+  //     properties: {
+  //       phone: { type: 'string', example: '0999123456' }
+  //     },
+  //     required: ['phone'],
+  //     example: { phone: '0999123456' }
+  //   }
+  // })
+  // @ApiResponse({
+  //   status: 200,
+  //   description: 'تم إرسال الكود',
+  //   schema: { example: { message: 'تم إرسال كود التحقق إلى رقم هاتفك', data: {} } }
+  // // })
+  // @ApiResponse({
+  //   status: 409,
+  //   description: 'الرقم مسجل مسبقاً',
+  //   schema: { example: { statusCode: 409, message: 'هذا الرقم مسجل مسبقاً' } }
+  // })
+  async sendRegisterOtp(@Body('phone') phone: string) {
+    return this.authService.sendRegistrationOtp(phone);
+  }
+
+  @Post('verify-registration-code')
+  // @ApiBody({
+  //   schema: {
+  //     type: 'object',
+  //     properties: {
+  //       phone: { type: 'string', example: '0999123456' },
+  //       code: { type: 'string', example: '123456' }
+  //     },
+  //     required: ['phone', 'code'],
+  //     example: { phone: '0999123456', code: '123456' }
+  //   }
+  // })
+  // @ApiResponse({
+  //   status: 200,
+  //   description: 'تم التحقق بنجاح',
+  //   schema: { example: { message: 'تم التحقق من الرقم بنجاح', data: { phone: '0999123456' } } }
+  // })
+  async verifyRegistrationCode(@Body() body: { phone: string; code: string }) {
+    return this.authService.verifyRegistrationCode(body.phone, body.code);
+  }
 
   @Post('register')
   @ApiOperation({
@@ -29,6 +76,7 @@ export class AuthController {
         middleName: 'Ahmad',
         lastName: 'Ali',
         phone: '0999123456',
+        code: '123456',
         location: 'Swaida',
         email: 'saeed@example.com',
         password: 'Password123',
@@ -68,7 +116,7 @@ export class AuthController {
       },
     },
   })
-  async register(@Body() dto: RegisterDto, @Req() req: any) {
+  async register(@Body()dto: RegisterDto & { code: string },  @Req() req: any) {
     const result = await this.authService.register(dto);
 
     const ip = (req.headers['x-forwarded-for'] ||
@@ -308,5 +356,48 @@ export class AuthController {
       message: 'Dashboard stats retrieved successfully',
       data: stats,
     };
+  }
+
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'حذف الحساب نهائياً',
+    description: 'يقوم بحذف الحساب وجميع البيانات المرتبطة به (الإعلانات، المراجعات، المكتب). يتطلب تأكيد كلمة المرور الحالية.',
+  })
+  @ApiBody({
+    type: DeleteAccountDto,
+    schema: {
+      example: {
+        password: 'Password123',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    schema: {
+      example: {
+        message: 'تم حذف الحساب نهائياً',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'كلمة المرور غير صحيحة',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'كلمة المرور غير صحيحة',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'غير مصرح (التوكن غير صالح)',
+  })
+  async deleteAccount(
+    @Req() req: any,
+    @Body() dto: DeleteAccountDto,
+  ) {
+    return this.authService.deleteAccount(req.user.userId, dto.password);
   }
 }

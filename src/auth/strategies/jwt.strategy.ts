@@ -24,11 +24,28 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: {
         id: payload.sub,
       },
+      select: {
+        id: true,
+        phone: true,
+        role: true,
+        status: true,
+        tokenVersion: true,   
+        isVerified: true, 
+      },
     });
 
     if (!user) {
       throw new UnauthorizedException('Invalid token');
     }
+
+    if (user.tokenVersion !== payload.tokenVersion) {
+      throw new UnauthorizedException('Token has been revoked (Logged out)');
+    }
+
+    if (!user.isVerified) {
+      throw new UnauthorizedException('Account not verified. Please verify your phone number first.');
+    }
+
     if (user.status === UserStatus.suspended) {
       throw new UnauthorizedException('User account is suspended');
     }

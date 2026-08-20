@@ -57,7 +57,10 @@ async function bootstrap() {
       `,
   });
   console.log('Starting server...');
-  await app.listen(process.env.PORT ?? 3000);
+  const port = process.env.PORT ?? 3000;
+  await app.listen(port);
+  console.log(`Server running on http://localhost:${port}`);
+  // await app.listen(process.env.PORT ?? 3000);
 
   console.log(`Server running on ${process.env.PORT}`);
 }
