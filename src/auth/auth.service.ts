@@ -55,7 +55,7 @@ export class AuthService {
     }
 
     const code = randomInt(100000, 999999).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1000);
 
     await this.prisma.passwordResetOtp.create({
       data: { phone, code, expiresAt, purpose: 'REGISTRATION' },
@@ -63,7 +63,7 @@ export class AuthService {
 
     await this.whatsappService.sendMessage(
       phone,
-      `مرحباً بك في سرجة! رمز التحقق لتسجيل حسابك هو: ${code}\nهذا الرمز صالح لمدة 10 دقائق.`,
+      `مرحباً بك في سرجة! رمز التحقق لتسجيل حسابك هو: ${code}\nهذا الرمز صالح  لمدة دقيقتين فقط .`,
     );
 
     return {
@@ -115,7 +115,7 @@ export class AuthService {
     }
 
     const newCode = randomInt(100000, 999999).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1000);
 
     await this.prisma.$transaction([
       this.prisma.passwordResetOtp.delete({ where: { id: existingOtp.id } }),
@@ -126,7 +126,7 @@ export class AuthService {
 
     await this.whatsappService.sendMessage(
       phone,
-      `رمز التحقق الجديد هو: ${newCode}\nهذا الرمز صالح لمدة 10 دقائق.`,
+     `رمز التحقق الجديد هو: ${newCode}\nهذا الرمز صالح لمدة دقيقتين فقط.`,
     );
 
     return {
@@ -278,7 +278,7 @@ export class AuthService {
     }
 
     const code = randomInt(100000, 999999).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1000);
 
     await this.prisma.passwordResetOtp.create({
       data: { phone: dto.phone, code, expiresAt, purpose: 'RESET_PASSWORD' },
@@ -286,7 +286,7 @@ export class AuthService {
 
     await this.whatsappService.sendMessage(
       dto.phone,
-      `رمز إعادة تعيين كلمة المرور هو: ${code}\nهذا الرمز صالح لمدة 10 دقائق فقط.`,
+    `رمز إعادة تعيين كلمة المرور هو: ${code}\nهذا الرمز صالح لمدة دقيقتين فقط.`,
     );
 
     return {
@@ -320,7 +320,7 @@ export class AuthService {
     }
 
     const newCode = randomInt(100000, 999999).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1000);
 
     await this.prisma.$transaction([
       this.prisma.passwordResetOtp.delete({ where: { id: existingOtp.id } }),
@@ -331,10 +331,11 @@ export class AuthService {
 
     await this.whatsappService.sendMessage(
       phone,
-      `رمز إعادة تعيين كلمة المرور الجديد هو: ${newCode}\nهذا الرمز صالح لمدة 10 دقائق فقط.`,
+      `رمز إعادة تعيين كلمة المرور الجديد هو: ${newCode}\nهذا الرمز صالح لمدة دقيقتين فقط.`,
     );
 
     return {
+      message: 'Verification code resent successfully',
       data: process.env.NODE_ENV === 'development' ? { devCode: newCode } : {},
     };
   }
