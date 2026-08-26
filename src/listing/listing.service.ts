@@ -452,7 +452,7 @@ export class ListingService {
           carDetail: { include: { parts: true } },
           realEstateDetail: true,
           user: {
-            select: { id: true, firstName: true, lastName: true, phone: true },
+            select: { id: true, firstName: true, lastName: true, phone: true, location: true },
           },
         },
       }),
