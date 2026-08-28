@@ -457,7 +457,12 @@ export class ListingService {
         },
       }),
       this.prisma.listing.count({ where }),
-    ]);
+    ],
+    {
+      maxWait: 15000,
+      timeout: 15000
+    }
+  );
 
     const listingsWithThumbnail = listings.map((listing) => this.addThumbnail(listing));
 
