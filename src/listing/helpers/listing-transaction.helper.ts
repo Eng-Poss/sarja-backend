@@ -25,18 +25,17 @@ export class ListingTransactionHelper {
           title: dto.title,
           description: dto.description,
           price: dto.price,
-          categoryId: dto.categoryId, // المستوى الأول (مثال: Real Estate)
+          categoryId: dto.categoryId, 
           listingType: dto.listingType,
         },
       });
       if (detailType === CategoryType.car) {
-        // عزل مصفوفة parts (المهملة حالياً) لمنع أخطاء الـ Type في Prisma
         const { parts, ...carDetailData } = dto.carDetail!;
 
         await tx.carDetail.create({
           data: {
             listingId: listing.id,
-            ...carDetailData, // يحتوي على usedPartsDetails كنص حر
+            ...carDetailData, 
           },
         });
       }
@@ -46,10 +45,10 @@ export class ListingTransactionHelper {
         await tx.realEstateDetail.create({
           data: {
             listingId: listing.id,
-            subCategoryId: realEstateDetail.subCategoryId, // المستوى الثالث (مثال: Apartment)
+            subCategoryId: realEstateDetail.subCategoryId, 
             ownershipId: realEstateDetail.ownershipId,
             areaLand: realEstateDetail.areaLand,
-            areaResidential: realEstateDetail.areaResidential, // يُحفظ كـ null تلقائياً إذا لم يُرسل (للأراضي الزراعية)
+            areaResidential: realEstateDetail.areaResidential, 
             floors: realEstateDetail.floors,
             rooms: realEstateDetail.rooms,
             region: realEstateDetail.region,
@@ -172,6 +171,10 @@ export class ListingTransactionHelper {
     const imageUrls = images.map((img) => img.imageUrl);
 
     await this.prisma.$transaction(async (tx) => {
+
+      await tx.review.deleteMany({
+        where: { listingId: listing.id },
+      });
       // حذف قطع السيارة
       const carDetail = await tx.carDetail.findUnique({
         where: { listingId: listing.id },
