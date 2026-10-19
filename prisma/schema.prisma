@@ -9,7 +9,7 @@ datasource db {
 model User {
   id         String     @id @default(uuid())
   firstName  String     @map("first_name")
-  middleName String     @map("middle_name")
+  middleName String?    @map("middle_name")
   lastName   String     @map("last_name")
   phone      String     @unique
   location   String
@@ -20,12 +20,18 @@ model User {
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
-  isVerified    Boolean  @default(false)
-  tokenVersion  Int      @default(1)
+  isVerified   Boolean @default(false)
+  tokenVersion Int     @default(1)
 
-  listings   Listing[]
-  office     Office?
-  reviews    Review[]
+  listings      Listing[]
+  office        Office?
+  reviews       Review[]
+  outletWorker  OutletWorker?
+  pointsBalance PointsBalance?
+
+  customerFuelTxs     FuelTransaction[]  @relation("CustomerFuelTxs")
+  workerFuelTxs       FuelTransaction[]  @relation("WorkerFuelTxs")
+  verifierRedemptions RewardRedemption[] @relation("VerifierRedemptions")
 
   @@map("users")
 }
@@ -207,7 +213,7 @@ model PasswordResetOtp {
   verified  Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  purpose   String   @default("REGISTRATION") 
+  purpose String @default("REGISTRATION")
 
   @@index([phone])
 }
@@ -222,6 +228,7 @@ enum UserRole {
   user
   office_owner
   admin
+  worker
 }
 
 enum UserStatus {
@@ -279,4 +286,177 @@ enum FuelType {
   electric
   diesel
   hybrid
+}
+
+enum FuelTransactionType {
+  gasoline
+  diesel
+}
+
+enum TransactionStatus {
+  pending
+  claimed
+  expired
+}
+
+enum PointTransactionType {
+  earned
+  redeemed
+  adjusted
+}
+
+enum RewardCategory {
+  fuel
+  grocery
+}
+
+enum RedemptionStatus {
+  pending
+  verified
+  completed
+  cancelled
+}
+
+enum OutletType {
+  gas_station
+  grocery_store
+}
+
+model PointsBalance {
+  id            String             @id @default(uuid())
+  userId        String             @unique @map("user_id")
+  balance       Int                @default(0)
+  totalEarned   Int                @default(0)
+  totalRedeemed Int                @default(0)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions  PointTransaction[]
+  redemptions   RewardRedemption[]
+
+  @@map("points_balances")
+}
+
+model PointTransaction {
+  id            String               @id @default(uuid())
+  balanceId     String               @map("balance_id")
+  type          PointTransactionType
+  points        Int
+  description   String
+  referenceId   String?              @map("reference_id")
+  referenceType String?              @map("reference_type")
+  createdAt     DateTime             @default(now())
+  balance       PointsBalance        @relation(fields: [balanceId], references: [id], onDelete: Cascade)
+
+  @@unique([referenceType, referenceId, type])
+  @@index([balanceId])
+  @@index([createdAt])
+  @@map("point_transactions")
+}
+
+model Outlet {
+  id               String             @id @default(uuid())
+  name             String
+  type             OutletType
+  address          String?
+  phone            String?
+  isActive         Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  workers          OutletWorker[]
+  fuelTransactions FuelTransaction[]
+  redemptions      RewardRedemption[]
+
+  @@index([type])
+  @@map("outlets")
+}
+
+model OutletWorker {
+  id         String   @id @default(uuid())
+  userId     String   @unique @map("user_id")
+  outletId   String   @map("outlet_id")
+  signingKey String   @map("signing_key")
+  position   String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outlet     Outlet   @relation(fields: [outletId], references: [id])
+
+  @@index([userId])
+  @@index([outletId])
+  @@map("outlet_workers")
+}
+
+model FuelTransaction {
+  id           String              @id @default(uuid())
+  qrId         String              @unique @map("qr_id")
+  fuelType     FuelTransactionType
+  liters       Decimal             @db.Decimal(10, 2)
+  pointsEarned Int
+  qrCodeData   String              @unique @map("qr_code_data")
+  signature    String
+  status       TransactionStatus   @default(pending)
+  generatedAt  DateTime            @map("generated_at")
+  claimedAt    DateTime?           @map("claimed_at")
+  expiresAt    DateTime            @map("expires_at")
+  outletId     String              @map("outlet_id")
+  workerId     String              @map("worker_id")
+  customerId   String?             @map("customer_id")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  scannedAt    DateTime?           @map("scanned_at")
+  outlet       Outlet              @relation(fields: [outletId], references: [id])
+  worker       User                @relation("WorkerFuelTxs", fields: [workerId], references: [id])
+  customer     User?               @relation("CustomerFuelTxs", fields: [customerId], references: [id])
+
+  @@index([outletId])
+  @@index([workerId])
+  @@index([customerId])
+  @@index([status])
+  @@map("fuel_transactions")
+}
+
+model Reward {
+  id          String             @id @default(uuid())
+  title       String
+  description String?
+  pointsCost  Int                @map("points_cost")
+  category    RewardCategory
+  stock       Int?
+  isActive    Boolean            @default(true) @map("is_active")
+  imageUrl    String?            @map("image_url")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  redemptions RewardRedemption[]
+
+  @@index([isActive])
+  @@index([category])
+  @@map("rewards")
+}
+
+model RewardRedemption {
+  id           String           @id @default(uuid())
+  balanceId    String           @map("balance_id")
+  rewardId     String           @map("reward_id")
+  pointsUsed   Int              @map("points_used")
+  qrCodeData   String           @unique @map("qr_code_data")
+  signature    String
+  status       RedemptionStatus @default(pending)
+  syncStatus   String           @default("synced") @map("sync_status")
+  outletId     String?          @map("outlet_id")
+  verifiedById String?          @map("verified_by_id")
+  verifiedAt   DateTime?        @map("verified_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  completedAt  DateTime?        @map("completed_at")
+  syncedAt     DateTime?        @map("synced_at")
+  balance      PointsBalance    @relation(fields: [balanceId], references: [id])
+  reward       Reward           @relation(fields: [rewardId], references: [id])
+  outlet       Outlet?          @relation(fields: [outletId], references: [id])
+  verifier     User?            @relation("VerifierRedemptions", fields: [verifiedById], references: [id])
+
+  @@index([balanceId])
+  @@index([rewardId])
+  @@index([status])
+  @@index([verifiedById])
+  @@map("reward_redemptions")
 }

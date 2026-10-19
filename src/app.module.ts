@@ -8,6 +8,7 @@ import { CategoryModule } from './category/category.module';
 import { ImagesModule } from './images/images.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { OwnershipStatusModule } from './ownership-status/ownership-status.module';
+import { LoyaltyModule } from './modules/loyalty/loyalty.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -21,6 +22,7 @@ import { OwnershipStatusModule } from './ownership-status/ownership-status.modul
     ImagesModule,
     ReviewsModule,
     OwnershipStatusModule,
+    LoyaltyModule
   ],
 })
 export class AppModule {}
