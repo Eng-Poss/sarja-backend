@@ -22,9 +22,15 @@ const FUTURE_SKEW = 300;
 const MAX_LITERS_PER_QR = 200;
 
 // حدود منع الغش (عدّلها حسب الواقع)
-const MAX_CLAIMS_PER_DAY = 5;
-const MAX_LITERS_PER_DAY = 200;
-const MAX_REDEMPTIONS_PER_DAY = 5;
+const MAX_CLAIMS_PER_DAY = 2;
+const MAX_REDEMPTIONS_PER_DAY = 5; 
+// حدود البنزين
+const MAX_LITERS_GASOLINE_PER_DAY = 50;
+const MAX_POINTS_GASOLINE_PER_DAY = 30;
+
+// حدود الديزل (أعلى لأن الشاحنات تحتاج أكثر)
+const MAX_LITERS_DIESEL_PER_DAY = 200;
+const MAX_POINTS_DIESEL_PER_DAY = 120;
 const MAX_QR_PER_HOUR_PER_WORKER = 100;
 const MAX_LITERS_PER_DAY_PER_WORKER = 5000;
 
@@ -240,6 +246,7 @@ export class LoyaltyService {
   }
 
   // ================= الزبون =================
+  // ================= الزبون =================
   async claimFuelQr(customerId: string, dto: ClaimFuelQrDto) {
     const qr = parseFuelQr(dto.qrCodeData);
     const tx = await this.prisma.fuelTransaction.findUnique({ where: { qrId: qr.qrId } });
@@ -268,28 +275,63 @@ export class LoyaltyService {
     if (tx.expiresAt < new Date()) throw new BadRequestException('QR expired');
 
     return this.prisma.$transaction(async (db) => {
-      // قفل صف الرصيد: يمنع طلبين متزامنين من تجاوز الحد اليومي
+      // 1. قفل صف الرصيد: يمنع طلبين متزامنين من تجاوز الحد اليومي
       await db.pointsBalance.upsert({
         where: { userId: customerId }, create: { userId: customerId }, update: {},
       });
       await db.$queryRaw`SELECT id FROM points_balances WHERE user_id = ${customerId} FOR UPDATE`;
 
-      const today = await db.fuelTransaction.aggregate({
+      // ✅ ✅ ✅ بداية التعديل الجديد: فحص الحدود حسب نوع الوقود ✅ ✅ ✅
+      
+      // أ. فحص عدد العمليات الكلي (ينطبق على البنزين والديزل معاً)
+      const todayTotal = await db.fuelTransaction.aggregate({
         where: {
           customerId, status: TransactionStatus.claimed,
           claimedAt: { gte: new Date(Date.now() - DAY_MS) },
         },
-        _count: { _all: true }, _sum: { liters: true },
+        _count: { _all: true },
       });
+
+      // ب. فحص إحصائيات البنزين اليوم
+      const todayGasoline = await db.fuelTransaction.aggregate({
+        where: {
+          customerId, status: TransactionStatus.claimed,
+          fuelType: 'gasoline',
+          claimedAt: { gte: new Date(Date.now() - DAY_MS) },
+        },
+        _sum: { liters: true, pointsEarned: true },
+      });
+
+      // ج. فحص إحصائيات الديزل اليوم
+      const todayDiesel = await db.fuelTransaction.aggregate({
+        where: {
+          customerId, status: TransactionStatus.claimed,
+          fuelType: 'diesel',
+          claimedAt: { gte: new Date(Date.now() - DAY_MS) },
+        },
+        _sum: { liters: true, pointsEarned: true },
+      });
+
+      // د. تحديد الحدود بناءً على نوع الوقود الحالي في هذا الـ QR
+      const isDiesel = tx.fuelType === 'diesel';
+      const maxLiters = isDiesel ? MAX_LITERS_DIESEL_PER_DAY : MAX_LITERS_GASOLINE_PER_DAY;
+      const maxPoints = isDiesel ? MAX_POINTS_DIESEL_PER_DAY : MAX_POINTS_GASOLINE_PER_DAY;
+      
+      const todayLiters = Number(isDiesel ? todayDiesel._sum.liters : todayGasoline._sum.liters) ?? 0;
+      const todayPoints = Number(isDiesel ? todayDiesel._sum.pointsEarned : todayGasoline._sum.pointsEarned) ?? 0;
+
+      // هـ. التحقق النهائي من الحدود الثلاثة
       if (
-        today._count._all >= MAX_CLAIMS_PER_DAY ||
-        Number(today._sum.liters ?? 0) + Number(tx.liters) > MAX_LITERS_PER_DAY
+        todayTotal._count._all >= MAX_CLAIMS_PER_DAY ||
+        todayLiters + Number(tx.liters) > maxLiters ||
+        todayPoints + tx.pointsEarned > maxPoints
       ) {
-        this.logger.warn(`Claim daily limit: user=${customerId} qr=${qr.qrId}`);
+        this.logger.warn(`Claim daily limit: user=${customerId} fuel=${tx.fuelType} qr=${qr.qrId}`);
         throw new HttpException('Daily claim limit reached', HttpStatus.TOO_MANY_REQUESTS);
       }
+      // ✅ ✅ ✅ نهاية التعديل الجديد ✅ ✅ ✅
 
-      // الحرق الذرّي: طلبان متزامنان لا ينجح منهما إلا واحد
+      // 2. الحرق الذرّي: طلبان متزامنان لا ينجح منهما إلا واحد
       const burn = await db.fuelTransaction.updateMany({
         where: { id: tx.id, status: TransactionStatus.pending },
         data: {
@@ -299,6 +341,7 @@ export class LoyaltyService {
       });
       if (burn.count === 0) throw new ConflictException('QR already claimed');
 
+      // 3. تحديث الرصيد
       const bal = await db.pointsBalance.update({
         where: { userId: customerId },
         data: {
@@ -306,6 +349,8 @@ export class LoyaltyService {
           totalEarned: { increment: tx.pointsEarned },
         },
       });
+      
+      // 4. تسجيل المعاملة
       await db.pointTransaction.create({
         data: {
           balanceId: bal.id, type: PointTransactionType.earned, points: tx.pointsEarned,
@@ -313,10 +358,11 @@ export class LoyaltyService {
           referenceId: tx.id, referenceType: 'fuel_transaction',
         },
       });
+      
       return { status: 'claimed' as const, points: tx.pointsEarned };
     });
   }
-
+  
   async myBalance(userId: string) {
     const b = await this.prisma.pointsBalance.findUnique({ where: { userId } });
     return {
@@ -398,7 +444,13 @@ export class LoyaltyService {
     if (!w) throw new NotFoundException('Worker not found');
 
     await this.prisma.$transaction(async (db) => {
-      await db.outletWorker.update({ where: { id: w.id }, data: { isActive: dto.isActive } });
+      await db.outletWorker.update({ where: { id: w.id }, data: {
+          isActive: dto.isActive, 
+          ...(dto.isActive === true && w.isActive === false && { 
+              signingKey: randomBytes(32).toString('hex') 
+      })
+      }
+      });
       await db.user.update({
         where: { id: w.userId },
         data: {
