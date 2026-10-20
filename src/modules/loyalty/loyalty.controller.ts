@@ -16,8 +16,8 @@ import { UpdateWorkerDto } from '../dto/update-worker.dto';
 
 const SIG = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
 const UUID_EX = '7b2f5e9a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
-const FUEL_QR = `v1|3f2b8c1e-5a7d-4e9a-8b3c-1d2e3f4a5b6c|${UUID_EX}|gasoline|12.50|1760780000|${SIG}`;
-const REDEEM_QR = `v1|a1b2c3d4-1111-4222-8333-444455556666|${UUID_EX}|c9d8e7f6-aaaa-4bbb-8ccc-ddddeeeeffff|1760790000|${SIG}`;
+const FUEL_QR = `v1 | qrId | workerId | fuelType | liters | timestamp | signature`;
+const REDEEM_QR = `v1 | redeemId | userId | rewardId | timestamp | signature`;
 const REWARD_ID = 'c9d8e7f6-aaaa-4bbb-8ccc-ddddeeeeffff';
 const REDEMPTION_ID = 'a1b2c3d4-1111-4222-8333-444455556666';
 const OUTLET_ID = 'e1f2a3b4-1111-4222-8333-444455556666';
