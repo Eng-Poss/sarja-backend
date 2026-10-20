@@ -16,8 +16,8 @@ import {
   calcPoints, deriveRedeemKey, parseFuelQr, parseRedeemQr, verifyHmac,
 } from '../dto/qr.util';
 
-const FUEL_QR_TTL = 1 * 86400;;
-const REDEEM_QR_TTL = 86400;
+const FUEL_QR_TTL = 1 * 86400;
+const REDEEM_QR_TTL = 15 * 60;
 const FUTURE_SKEW = 300;
 const MAX_LITERS_PER_QR = 200;
 
@@ -71,6 +71,10 @@ export class LoyaltyService {
     }
     if (qr.generatedAt > Math.floor(Date.now() / 1000) + FUTURE_SKEW) {
       throw new BadRequestException('Invalid timestamp');
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (qr.generatedAt + FUEL_QR_TTL < nowSec) {
+      throw new BadRequestException('QR expired before reporting');
     }
     const litersNum = Number(qr.liters);
     if (litersNum <= 0 || litersNum > MAX_LITERS_PER_QR) {
