@@ -16,7 +16,7 @@ import {
   calcPoints, deriveRedeemKey, parseFuelQr, parseRedeemQr, verifyHmac,
 } from '../dto/qr.util';
 
-const FUEL_QR_TTL = 30 * 86400;
+const FUEL_QR_TTL = 1 * 86400;;
 const REDEEM_QR_TTL = 86400;
 const FUTURE_SKEW = 300;
 const MAX_LITERS_PER_QR = 200;
