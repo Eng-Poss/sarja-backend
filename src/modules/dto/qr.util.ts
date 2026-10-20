@@ -24,20 +24,18 @@ export function parseFuelQr(raw: string) {
   };
 }
 
-// v1|redeem|redeemId|userId|rewardId|createdAt|signature
+// v1|redeemId|userId|rewardId|createdAt|signature
 export function parseRedeemQr(raw: string) {
   const p = raw.split('|');
-  if (p.length !== 7 || p[0] !== 'v1' || p[1] !== 'redeem') {
-    throw new BadRequestException('Bad QR format');
-  }
-  const [, , redeemId, userId, rewardId, createdAt, signature] = p;
+  if (p.length !== 6 || p[0] !== 'v1') throw new BadRequestException('Bad QR format');
+  const [, redeemId, userId, rewardId, createdAt, signature] = p;
   if (
     !UUID.test(redeemId) || !UUID.test(userId) || !UUID.test(rewardId) ||
     !/^\d{10}$/.test(createdAt) || !HEX64.test(signature)
   ) throw new BadRequestException('Bad QR format');
   return {
     redeemId, userId, rewardId, createdAt: Number(createdAt), signature,
-    canonical: p.slice(0, 6).join('|'),
+    canonical: p.slice(0, 5).join('|'),
   };
 }
 

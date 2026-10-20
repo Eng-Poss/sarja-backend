@@ -1,6 +1,6 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException,
-  Injectable, Logger, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, HttpException,
+  HttpStatus, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
 import {
   OutletType, PointTransactionType, RedemptionStatus, RewardCategory,
@@ -16,10 +16,20 @@ import {
   calcPoints, deriveRedeemKey, parseFuelQr, parseRedeemQr, verifyHmac,
 } from '../dto/qr.util';
 
-const FUEL_QR_TTL = 30 * 86400;   // الزبون غالبًا Offline، فالمدة طويلة
+const FUEL_QR_TTL = 30 * 86400;
 const REDEEM_QR_TTL = 86400;
 const FUTURE_SKEW = 300;
-const MAX_LITERS_PER_QR = 200;    // عدّله حسب أكبر خزان عندكم
+const MAX_LITERS_PER_QR = 200;
+
+// حدود منع الغش (عدّلها حسب الواقع)
+const MAX_CLAIMS_PER_DAY = 5;
+const MAX_LITERS_PER_DAY = 200;
+const MAX_REDEMPTIONS_PER_DAY = 5;
+const MAX_QR_PER_HOUR_PER_WORKER = 100;
+const MAX_LITERS_PER_DAY_PER_WORKER = 5000;
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 @Injectable()
 export class LoyaltyService {
@@ -51,7 +61,6 @@ export class LoyaltyService {
     };
   }
 
-  // بلاغ العامل عن QR ولّده (يُرسل عند توفر النت)
   async reportFuelQr(workerUserId: string, qrCodeData: string) {
     const w = await this.activeWorker(workerUserId);
     const qr = parseFuelQr(qrCodeData);
@@ -63,10 +72,43 @@ export class LoyaltyService {
     if (qr.generatedAt > Math.floor(Date.now() / 1000) + FUTURE_SKEW) {
       throw new BadRequestException('Invalid timestamp');
     }
-
     const litersNum = Number(qr.liters);
     if (litersNum <= 0 || litersNum > MAX_LITERS_PER_QR) {
       throw new BadRequestException('Liters out of allowed range');
+    }
+
+    // إعادة إرسال نفس البلاغ آمنة ولا تدخل في حساب الحدود
+    const existing = await this.prisma.fuelTransaction.findUnique({ where: { qrId: qr.qrId } });
+    if (existing) {
+      if (existing.qrCodeData !== qrCodeData) {
+        throw new ConflictException('QR id reused with different data');
+      }
+      return { ok: true };
+    }
+
+    // حدود العامل: النافذة بوقت توليد الـ QR وليس بوقت وصول البلاغ
+    const genAt = new Date(qr.generatedAt * 1000);
+    const [lastHour, lastDay] = await Promise.all([
+      this.prisma.fuelTransaction.count({
+        where: {
+          workerId: workerUserId,
+          generatedAt: { gt: new Date(genAt.getTime() - HOUR_MS), lte: genAt },
+        },
+      }),
+      this.prisma.fuelTransaction.aggregate({
+        where: {
+          workerId: workerUserId,
+          generatedAt: { gt: new Date(genAt.getTime() - DAY_MS), lte: genAt },
+        },
+        _sum: { liters: true },
+      }),
+    ]);
+    if (
+      lastHour >= MAX_QR_PER_HOUR_PER_WORKER ||
+      Number(lastDay._sum.liters ?? 0) + litersNum > MAX_LITERS_PER_DAY_PER_WORKER
+    ) {
+      this.logger.warn(`Worker limit hit: worker=${workerUserId} qr=${qr.qrId}`);
+      throw new HttpException('Worker QR limit exceeded', HttpStatus.UNPROCESSABLE_ENTITY);
     }
 
     try {
@@ -75,7 +117,7 @@ export class LoyaltyService {
           qrId: qr.qrId, qrCodeData, signature: qr.signature,
           fuelType: qr.fuelType, liters: qr.liters,
           pointsEarned: calcPoints(qr.fuelType, qr.liters), // تُثبَّت لحظة البلاغ
-          generatedAt: new Date(qr.generatedAt * 1000),
+          generatedAt: genAt,
           expiresAt: new Date((qr.generatedAt + FUEL_QR_TTL) * 1000),
           outletId: w.outletId, workerId: workerUserId,
         },
@@ -86,12 +128,11 @@ export class LoyaltyService {
       if (ex.qrCodeData !== qrCodeData) {
         throw new ConflictException('QR id reused with different data');
       }
-      // نفس البلاغ أُعيد إرساله: آمن
     }
     return { ok: true };
   }
 
-  // الاستبدال: العامل يمسح QR الزبون، والباك إند يتحقق ويخصم لحظتها
+  // العامل يمسح QR الزبون، والباك إند يتحقق ويخصم لحظتها
   async verifyRedemption(workerUserId: string, qrCodeData: string) {
     const w = await this.activeWorker(workerUserId);
     const qr = parseRedeemQr(qrCodeData);
@@ -140,7 +181,16 @@ export class LoyaltyService {
         const bal = await db.pointsBalance.findUnique({ where: { userId: user.id } });
         if (!bal) throw new BadRequestException('Insufficient points');
 
-        // الشرط داخل الـ update يمنع سباق خصمين متزامنين
+        // قفل صف الرصيد: يمنع طلبين متزامنين من تجاوز الحد اليومي
+        await db.$queryRaw`SELECT id FROM points_balances WHERE id = ${bal.id} FOR UPDATE`;
+        const todayCount = await db.rewardRedemption.count({
+          where: { balanceId: bal.id, verifiedAt: { gte: new Date(Date.now() - DAY_MS) } },
+        });
+        if (todayCount >= MAX_REDEMPTIONS_PER_DAY) {
+          this.logger.warn(`Redeem daily limit: user=${user.id}`);
+          throw new HttpException('Daily redeem limit reached', HttpStatus.TOO_MANY_REQUESTS);
+        }
+
         const dec = await db.pointsBalance.updateMany({
           where: { id: bal.id, balance: { gte: reward.pointsCost } },
           data: {
@@ -185,33 +235,14 @@ export class LoyaltyService {
     }
   }
 
-  // العامل يؤكد أنه سلّم المكافأة
-  async completeRedemption(workerUserId: string, id: string) {
-    await this.activeWorker(workerUserId);
-    const upd = await this.prisma.rewardRedemption.updateMany({
-      where: { id, status: RedemptionStatus.verified, verifiedById: workerUserId },
-      data: { status: RedemptionStatus.completed, completedAt: new Date() },
-    });
-    if (upd.count === 0) {
-      const ex = await this.prisma.rewardRedemption.findUnique({ where: { id } });
-      if (ex?.status === RedemptionStatus.completed && ex.verifiedById === workerUserId) {
-        return { redemptionId: id, status: 'completed' };
-      }
-      throw new ConflictException('Redemption cannot be completed');
-    }
-    return { redemptionId: id, status: 'completed' };
-  }
-
   // ================= الزبون =================
   async claimFuelQr(customerId: string, dto: ClaimFuelQrDto) {
     const qr = parseFuelQr(dto.qrCodeData);
     const tx = await this.prisma.fuelTransaction.findUnique({ where: { qrId: qr.qrId } });
 
-    // العامل لم يبلّغ بعد: نتحقق من التوقيع أولًا حتى لا يبقى QR مزوَّر عالقًا في طابور الزبون
+    // العامل لم يبلّغ بعد: نتحقق من التوقيع حتى لا يبقى QR مزوَّر عالقًا في طابور الزبون
     if (!tx) {
-      const signer = await this.prisma.outletWorker.findUnique({
-        where: { userId: qr.workerId },
-      });
+      const signer = await this.prisma.outletWorker.findUnique({ where: { userId: qr.workerId } });
       if (!signer || !verifyHmac(qr.canonical, qr.signature, signer.signingKey)) {
         throw new ForbiddenException('Invalid signature');
       }
@@ -233,6 +264,27 @@ export class LoyaltyService {
     if (tx.expiresAt < new Date()) throw new BadRequestException('QR expired');
 
     return this.prisma.$transaction(async (db) => {
+      // قفل صف الرصيد: يمنع طلبين متزامنين من تجاوز الحد اليومي
+      await db.pointsBalance.upsert({
+        where: { userId: customerId }, create: { userId: customerId }, update: {},
+      });
+      await db.$queryRaw`SELECT id FROM points_balances WHERE user_id = ${customerId} FOR UPDATE`;
+
+      const today = await db.fuelTransaction.aggregate({
+        where: {
+          customerId, status: TransactionStatus.claimed,
+          claimedAt: { gte: new Date(Date.now() - DAY_MS) },
+        },
+        _count: { _all: true }, _sum: { liters: true },
+      });
+      if (
+        today._count._all >= MAX_CLAIMS_PER_DAY ||
+        Number(today._sum.liters ?? 0) + Number(tx.liters) > MAX_LITERS_PER_DAY
+      ) {
+        this.logger.warn(`Claim daily limit: user=${customerId} qr=${qr.qrId}`);
+        throw new HttpException('Daily claim limit reached', HttpStatus.TOO_MANY_REQUESTS);
+      }
+
       // الحرق الذرّي: طلبان متزامنان لا ينجح منهما إلا واحد
       const burn = await db.fuelTransaction.updateMany({
         where: { id: tx.id, status: TransactionStatus.pending },
@@ -243,10 +295,9 @@ export class LoyaltyService {
       });
       if (burn.count === 0) throw new ConflictException('QR already claimed');
 
-      const bal = await db.pointsBalance.upsert({
+      const bal = await db.pointsBalance.update({
         where: { userId: customerId },
-        create: { userId: customerId, balance: tx.pointsEarned, totalEarned: tx.pointsEarned },
-        update: {
+        data: {
           balance: { increment: tx.pointsEarned },
           totalEarned: { increment: tx.pointsEarned },
         },
@@ -271,7 +322,6 @@ export class LoyaltyService {
     };
   }
 
-  // يأخذه الزبون عند تسجيل الدخول ويخزّنه في Secure Storage ليوقّع به QR الاستبدال Offline
   async myRedeemKey(userId: string) {
     const u = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId }, select: { tokenVersion: true },
@@ -285,20 +335,14 @@ export class LoyaltyService {
       where: { isActive: true, OR: [{ stock: null }, { stock: { gt: 0 } }] },
       orderBy: { pointsCost: 'asc' },
     });
-
     const rewards = rows
       .map((r) => ({
-        id: r.id,
-        title: r.title,
-        description: r.description,
-        imageUrl: r.imageUrl,
-        category: r.category,
-        pointsCost: r.pointsCost,
+        id: r.id, title: r.title, description: r.description,
+        imageUrl: r.imageUrl, category: r.category, pointsCost: r.pointsCost,
         affordable: r.pointsCost <= balance,
         missingPoints: Math.max(0, r.pointsCost - balance),
       }))
       .filter((r) => !onlyAffordable || r.affordable);
-
     return { balance, rewards, updatedAt: new Date().toISOString() };
   }
 
@@ -322,7 +366,6 @@ export class LoyaltyService {
     const type = dto.outletType ?? OutletType.gas_station;
     const outlet = await this.prisma.outlet.findFirst({ where: { type, isActive: true } });
     if (!outlet) throw new BadRequestException('No active outlet of this type');
-
     if (await this.prisma.user.findUnique({ where: { phone: dto.phone } })) {
       throw new ConflictException('Phone already in use');
     }
@@ -345,6 +388,7 @@ export class LoyaltyService {
       return { workerId: worker.id, userId: user.id, phone: user.phone };
     });
   }
+
   async updateWorker(workerId: string, dto: UpdateWorkerDto) {
     const w = await this.prisma.outletWorker.findUnique({ where: { id: workerId } });
     if (!w) throw new NotFoundException('Worker not found');
@@ -360,5 +404,51 @@ export class LoyaltyService {
       });
     });
     return { workerId, isActive: dto.isActive };
+  }
+
+  // تقرير كشف الغش: لترات كل عامل، وأزواج (عامل، زبون) الأكثر تكرارًا
+  async fraudReport(days = 7) {
+    const since = new Date(Date.now() - days * DAY_MS);
+
+    const [pairs, workers] = await Promise.all([
+      this.prisma.fuelTransaction.groupBy({
+        by: ['workerId', 'customerId'],
+        where: { status: TransactionStatus.claimed, claimedAt: { gte: since } },
+        _count: { _all: true },
+        _sum: { liters: true, pointsEarned: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 20,
+      }),
+      this.prisma.fuelTransaction.groupBy({
+        by: ['workerId'],
+        where: { generatedAt: { gte: since } },
+        _count: { _all: true },
+        _sum: { liters: true },
+      }),
+    ]);
+
+    const ids = new Set<string>();
+    pairs.forEach((p) => { ids.add(p.workerId); if (p.customerId) ids.add(p.customerId); });
+    workers.forEach((x) => ids.add(x.workerId));
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...ids] } }, select: { id: true, phone: true },
+    });
+    const phone = new Map(users.map((u) => [u.id, u.phone]));
+
+    return {
+      sinceDays: days,
+      workers: workers.map((x) => ({
+        workerPhone: phone.get(x.workerId),
+        qrCount: x._count._all,
+        liters: Number(x._sum.liters ?? 0),
+      })),
+      suspiciousPairs: pairs.map((p) => ({
+        workerPhone: phone.get(p.workerId),
+        customerPhone: p.customerId ? phone.get(p.customerId) : null,
+        claims: p._count._all,
+        liters: Number(p._sum.liters ?? 0),
+        points: p._sum.pointsEarned ?? 0,
+      })),
+    };
   }
 }
