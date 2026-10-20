@@ -62,7 +62,7 @@ export class LoyaltyController {
       type: 'object',
       properties: { qrCodeData: { type: 'string' }, scannedAt: { type: 'number' } },
       required: ['qrCodeData'],
-      example: { qrCodeData: FUEL_QR, scannedAt: 1760790000 },
+      example: { qrCodeData: FUEL_QR},
     },
   })
   @ApiResponse({ status: 201, schema: { example: { status: 'claimed', points: 12 } } })
@@ -156,7 +156,7 @@ export class LoyaltyController {
   updateWorker(@Param('id', ParseUUIDPipe) wid: string, @Body() dto: UpdateWorkerDto) {
     return this.loyalty.updateWorker(wid, dto);
   }
-  
+
   @Get('admin/fraud-report') @Roles(UserRole.admin)
     fraudReport(@Query('days') days?: string) {
     return this.loyalty.fraudReport(Math.min(Math.max(Number(days) || 7, 1), 90));
