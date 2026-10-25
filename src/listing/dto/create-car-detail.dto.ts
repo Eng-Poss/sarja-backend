@@ -3,6 +3,7 @@ import {
   Transmission,
   MechanicalCondition,
   FuelType,
+  CarClass
 } from '@prisma/client';
 import {
   IsString,
@@ -13,6 +14,7 @@ import {
   Max,
   IsOptional,
   ValidateNested,
+  IsUUID,
 } from 'class-validator';
 import { CreateCarPartDto } from './create-car-part.dto';
 import { Type } from 'class-transformer';
@@ -34,7 +36,10 @@ export class CreateCarDetailDto {
   @IsString()
   @IsNotEmpty()
   model: string;
-
+  @IsOptional() @IsUUID() brandId?: string;
+  @IsOptional() @IsUUID() modelId?: string;
+  @IsOptional() @IsEnum(CarClass) bodyType?: CarClass;
+  
   @ApiProperty({
     example: 2019,
     description: 'Manufacturing year',

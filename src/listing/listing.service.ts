@@ -51,6 +51,12 @@ export class ListingService {
   ) {
     await this.validationHelper.validateUser(userId);
     const detailType = this.validationHelper.validateDetailType(dto);
+    if (detailType === CategoryType.car && dto.carDetail) {
+      await this.validationHelper.validateCarBrandAndModel(
+        dto.carDetail.brandId,
+        dto.carDetail.modelId,
+      );
+    }
     const category = await this.validationHelper.validateCategory(
       dto.categoryId,
       detailType,
@@ -128,6 +134,13 @@ export class ListingService {
     this.validationHelper.validateEditableStatus(listing.status);
 
     const detailType = this.validationHelper.validateUpdateDetailType(dto);
+
+    if (detailType === CategoryType.car && dto.carDetail) {
+      await this.validationHelper.validateCarBrandAndModel(
+        dto.carDetail.brandId,
+        dto.carDetail.modelId,
+      );
+    }
 
     let category: Category | null = null;
 
@@ -383,6 +396,7 @@ export class ListingService {
     if (
       dto.company ||
       dto.model ||
+      dto.brandId || dto.modelId ||
       dto.minYear ||
       dto.maxYear ||
       dto.transmission ||
@@ -392,12 +406,15 @@ export class ListingService {
       dto.fuelType
     ) {
       where.carDetail = {
-        ...(dto.company && { company: { contains: dto.company, mode: 'insensitive' } }),
-        ...(dto.model && { model: { contains: dto.model, mode: 'insensitive' } }),
+        ...(dto.brandId && { brandId: dto.brandId }),
+        ...(dto.modelId && { modelId: dto.modelId }),
+        ...(dto.company && !dto.brandId && { company: { contains: dto.company, mode: 'insensitive' } }),
+        ...(dto.model && !dto.modelId && { model: { contains: dto.model, mode: 'insensitive' } }),
         ...(dto.minYear && { year: { gte: Number(dto.minYear) } }),
         ...(dto.maxYear && { year: { lte: Number(dto.maxYear) } }),
         ...(dto.transmission && { transmission: dto.transmission }),
-        ...(dto.carClass && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
+        ...(dto.bodyType && { bodyType: dto.bodyType }),  
+        ...(dto.carClass && !dto.bodyType && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
         ...(dto.mechanicalCondition && { mechanicalCondition: dto.mechanicalCondition }),
         ...(dto.registrationType && { registrationType: dto.registrationType }),
         ...(dto.fuelType && { fuelType: dto.fuelType }), // ✅ ميزة إضافية ممتازة

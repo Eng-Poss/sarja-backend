@@ -151,7 +151,7 @@ model CarDetail {
   carClass            String?              @map("car_class")
   brandId             String?              @map("brand_id")
   modelId             String?              @map("model_id")
-  carClassId          CarClass?            @map("car_class_id")
+  bodyType            CarClass?            @map("body_type")
   year                Int?
   odometer            Int?
   transmission        Transmission?
@@ -465,6 +465,7 @@ model RewardRedemption {
   @@index([verifiedById])
   @@map("reward_redemptions")
 }
+
 enum CarClass {
   sedan
   suv
@@ -474,6 +475,7 @@ enum CarClass {
   van
   convertible
 }
+
 model CarBrand {
   id         String      @id @default(uuid())
   name       String      @unique
@@ -484,6 +486,7 @@ model CarBrand {
 
   @@map("car_brands")
 }
+
 model CarModel {
   id         String      @id @default(uuid())
   brandId    String      @map("brand_id")
@@ -493,7 +496,7 @@ model CarModel {
   brand      CarBrand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
   carDetails CarDetail[]
 
-  @@unique([brandId, name]) 
+  @@unique([brandId, name])
   @@index([brandId])
   @@map("car_models")
 }

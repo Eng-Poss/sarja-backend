@@ -171,4 +171,26 @@ export class ListingValidationHelper {
 
     return ownership;
   }
+  public async validateCarBrandAndModel(brandId?: string, modelId?: string) {
+    // إذا لم يتم إرسالهما، نتجاوز التحقق (للتوافق مع الطريقة القديمة)
+    if (!brandId || !modelId) return;
+
+    const model = await this.prisma.carModel.findUnique({
+      where: { id: modelId },
+    });
+
+    if (!model) {
+      throw new BadRequestException({
+        code: 'INVALID_CAR_MODEL',
+        message: 'Invalid car model ID',
+      });
+    }
+
+    if (model.brandId !== brandId) {
+      throw new BadRequestException({
+        code: 'BRAND_MODEL_MISMATCH',
+        message: 'The selected model does not belong to the selected brand',
+      });
+    }
+  }
 }
