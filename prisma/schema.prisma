@@ -146,12 +146,15 @@ model Review {
 model CarDetail {
   id                  String               @id @default(uuid())
   listingId           String               @unique @map("listing_id")
-  company             String
-  model               String
+  company             String?
+  model               String?
+  carClass            String?              @map("car_class")
+  brandId             String?              @map("brand_id")
+  modelId             String?              @map("model_id")
+  carClassId          CarClass?            @map("car_class_id")
   year                Int?
   odometer            Int?
   transmission        Transmission?
-  carClass            String?              @map("car_class")
   mechanicalCondition MechanicalCondition? @map("mechanical_condition")
   usedPartsDetails    String?              @map("used_parts_details")
   createdAt           DateTime             @default(now())
@@ -159,6 +162,8 @@ model CarDetail {
   registrationType    RegistrationType?    @map("registration_type")
   fuelType            FuelType?
   listing             Listing              @relation(fields: [listingId], references: [id])
+  carBrand            CarBrand?            @relation(fields: [brandId], references: [id])
+  carModel            CarModel?            @relation(fields: [modelId], references: [id])
   parts               CarPart[]
 
   @@map("car_details")
@@ -459,4 +464,36 @@ model RewardRedemption {
   @@index([status])
   @@index([verifiedById])
   @@map("reward_redemptions")
+}
+enum CarClass {
+  sedan
+  suv
+  hatchback
+  coupe
+  pickup
+  van
+  convertible
+}
+model CarBrand {
+  id         String      @id @default(uuid())
+  name       String      @unique
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  models     CarModel[]
+  carDetails CarDetail[]
+
+  @@map("car_brands")
+}
+model CarModel {
+  id         String      @id @default(uuid())
+  brandId    String      @map("brand_id")
+  name       String
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  brand      CarBrand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  carDetails CarDetail[]
+
+  @@unique([brandId, name]) 
+  @@index([brandId])
+  @@map("car_models")
 }
