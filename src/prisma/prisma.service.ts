@@ -7,8 +7,6 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  carBrand: any;
-    carModel: any;
   constructor() {
     super({
       adapter: new PrismaPg({

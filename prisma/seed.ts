@@ -3,6 +3,7 @@
 import { seedCategories } from './seed/categories.seed';
 import { seedOwnershipStatuses } from './seed/ownership-status.seed';
 import { seedUsers } from './seed/users.seed';
+import { seedCars } from './seed/seed-cars';
 
 
     const adapter = new PrismaPg({
@@ -19,6 +20,7 @@ import { seedUsers } from './seed/users.seed';
     await seedCategories(prisma);
 
     await seedOwnershipStatuses(prisma);
+    await seedCars(prisma);
 
     console.log('Database seeded successfully');
 
