@@ -43,6 +43,7 @@ import {
   MechanicalCondition,
   RegistrationType,
   FuelType,
+  CarClass,
 } from '@prisma/client';
 
 @ApiTags('Listings')
@@ -84,7 +85,10 @@ export class ListingController {
   @Get('cars')
   @ApiOperation({ summary: 'Get approved car listings' })
   @ApiQuery({ name: 'listingType', required: false, enum: ListingType })
-  @ApiQuery({ name: 'minPrice', required: false, type: Number })
+  @ApiQuery({ name: 'brandId', required: false, type: String })       
+  @ApiQuery({ name: 'modelId', required: false, type: String })      
+  @ApiQuery({ name: 'bodyType', required: false, enum: CarClass })      
+  @ApiQuery({ name: 'minYear', required: false, type: Number })
   @ApiQuery({ name: 'maxPrice', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'categoryId', required: false, type: String })
@@ -146,7 +150,7 @@ export class ListingController {
         data: {
           type: 'string',
           example:
-            '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"company":"Toyota","model":"Corolla","year":2020,"odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}',
+            '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":20000,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"brandId":"uuid-brand","modelId":"uuid-model","bodyType":"sedan","odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}',
         },
         images: {
           type: 'array',
