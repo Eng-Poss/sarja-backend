@@ -228,7 +228,7 @@ const CAR_BODY_TYPES: Record<string, Groups> = {
   Soueast: { sedan: ['Lioncel'] },
 };
 
-export async function seedCarBodyTypes(prisma: PrismaClient) {
+export async function seedCars(prisma: PrismaClient) {
   console.log('🧹 [1/3] جاري تنظيف بيانات السيارات القديمة من قاعدة البيانات...');
   
   // ⚠️ الترتيب مهم جداً لتجنب أخطاء Foreign Key:
