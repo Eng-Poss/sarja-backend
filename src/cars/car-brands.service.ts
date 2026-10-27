@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCarBrandDto } from './create-car-brand.dto';
 import { UpdateCarBrandDto } from './update-car-brand.dto';
+import { CarClass } from '@prisma/client';
 
 @Injectable()
 export class CarBrandsService {
@@ -35,20 +36,17 @@ export class CarBrandsService {
     return this.prisma.carBrand.delete({ where: { id } });
   }
 
-  async getBrandsByBodyType(bodyType: string) {
-    const validBodyTypes = ['sedan', 'suv', 'hatchback', 'coupe', 'pickup', 'van', 'convertible'];
-    if (!validBodyTypes.includes(bodyType)) {
-      throw new BadRequestException('Invalid body type. Must be one of: sedan, suv, hatchback, coupe, pickup, van, convertible');
+  async getHierarchyByBodyType(bodyType: string) {
+    if (!Object.values(CarClass).includes(bodyType as CarClass)) {
+      throw new BadRequestException('Invalid body type');
     }
 
     const brands = await this.prisma.carBrand.findMany({
       where: {
         models: {
           some: {
-            carDetails: {
-              some: {
-                bodyType: bodyType as any,
-              },
+            bodyTypes: {
+              has: bodyType as CarClass, // ✅ البحث داخل المصفوفة
             },
           },
         },
@@ -56,16 +54,15 @@ export class CarBrandsService {
       include: {
         models: {
           where: {
-            carDetails: {
-              some: {
-                bodyType: bodyType as any,
-              },
+            bodyTypes: {
+              has: bodyType as CarClass, // ✅ فلترة الموديلات الداخلية أيضاً
             },
           },
           orderBy: { name: 'asc' },
+          select: { id: true, name: true, bodyTypes: true }, // إرجاع المصفوفة للفرونت إند (اختياري)
         },
       },
-      orderBy: { name: 'asc' }, 
+      orderBy: { name: 'asc' },
     });
 
     return {
@@ -73,10 +70,7 @@ export class CarBrandsService {
       brands: brands.map((brand) => ({
         id: brand.id,
         name: brand.name,
-        models: brand.models.map((model) => ({
-          id: model.id,
-          name: model.name,
-        })),
+        models: brand.models.map(m => ({ id: m.id, name: m.name })),
       })),
     };
   }

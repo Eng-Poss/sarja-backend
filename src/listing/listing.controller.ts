@@ -154,7 +154,7 @@ export class ListingController {
         data: {
           type: 'string',
           example:
-            '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":{"Currency":"Dollar","Value":20000},"isNegotiable":true,"priceOnCall":false,"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"brandId":"uuid-brand","modelId":"uuid-model","bodyType":"sedan","odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}',
+            '{"title":"2020 Toyota Corolla","description":"Excellent condition, single owner, regular maintenance.","price":{"Currency":"Dollar","Value":20000},"listingType":"buy","categoryId":"21e3b52f-4bd8-493b-a73c-2b4c6815c79a","carDetail":{"brandId":"uuid-brand","modelId":"uuid-model","bodyType":"sedan","odometer":50000,"registrationType":"old","transmission":"automatic","mechanicalCondition":"clean"}}',
         },
         images: {
           type: 'array',

@@ -501,6 +501,7 @@ model CarModel {
   id         String      @id @default(uuid())
   brandId    String      @map("brand_id")
   name       String
+  bodyTypes  CarClass[]  @map("body_types")
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
   brand      CarBrand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
@@ -508,5 +509,6 @@ model CarModel {
 
   @@unique([brandId, name])
   @@index([brandId])
+  @@index([bodyTypes])
   @@map("car_models")
 }
