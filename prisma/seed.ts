@@ -3,7 +3,7 @@
 import { seedCategories } from './seed/categories.seed';
 import { seedOwnershipStatuses } from './seed/ownership-status.seed';
 import { seedUsers } from './seed/users.seed';
-import { seedCars } from './seed/seed-cars';
+import { seedCars } from './seed/cars.seed';
 
 
     const adapter = new PrismaPg({
