@@ -1,4 +1,4 @@
-import { Category, CategoryType, Listing, ListingStatus } from '@prisma/client';
+import { Category, CategoryType, Currency, Listing, ListingStatus, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateListingDto } from '../dto/create-listing.dto';
 import { UpdateListingDto } from '../dto/update-listing.dto';
@@ -19,12 +19,30 @@ export class ListingTransactionHelper {
     detailType: CategoryType,
   ) {
     return this.prisma.$transaction(async (tx) => {
+      const rawPriceValue =
+        dto.price?.Value !== undefined
+          ? dto.price.Value
+          : (dto.price as any)?.value;
+      const priceValue =
+        rawPriceValue !== undefined ? Number(rawPriceValue) : 0;
+
+      let currency: Currency = Currency.Dollar;
+      const rawCurrency = dto.price?.Currency || (dto.price as any)?.currency;
+      if (rawCurrency) {
+        const lower = String(rawCurrency).trim().toLowerCase();
+        currency =
+          lower === 'lira' || lower === 'syp'
+            ? Currency.lira
+            : Currency.Dollar;
+      }
+
       const listing = await tx.listing.create({
         data: {
           userId,
           title: dto.title,
           description: dto.description,
-          price: dto.price,
+          priceValue,
+          currency,
           categoryId: dto.categoryId, 
           listingType: dto.listingType,
         },
@@ -66,7 +84,10 @@ export class ListingTransactionHelper {
             id: listing.id,
             title: listing.title,
             description: listing.description,
-            price: listing.price,
+            price: {
+              Currency: listing.currency,
+              Value: Number(listing.priceValue),
+            },
             status: listing.status,
           },
         },
@@ -82,20 +103,34 @@ export class ListingTransactionHelper {
     forcePending: boolean = true,
   ) {
     return this.prisma.$transaction(async (tx) => {
+      const updateData: Prisma.ListingUncheckedUpdateInput = {
+        title: dto.title,
+        description: dto.description,
+        listingType: dto.listingType,
+        categoryId: category?.id,
+        status: forcePending ? ListingStatus.pending : listing.status,
+      };
+
+      if (dto.price) {
+        const rawCurrency = dto.price.Currency || (dto.price as any).currency;
+        const rawValue =
+          dto.price.Value !== undefined
+            ? dto.price.Value
+            : (dto.price as any).value;
+
+        if (rawCurrency) {
+          const lower = String(rawCurrency).trim().toLowerCase();
+          updateData.currency =
+            lower === 'lira' || lower === 'syp'
+              ? Currency.lira
+              : Currency.Dollar;
+        }
+
       const updatedListing = await tx.listing.update({
         where: {
           id: listing.id,
         },
-        data: {
-          title: dto.title,
-          description: dto.description,
-          price: dto.price,
-          listingType: dto.listingType,
-          categoryId: category?.id,
-
-          // أي تعديل يعيد الإعلان للمراجعة
-          status: forcePending ? ListingStatus.pending : listing.status,
-        },
+        data: updateData,
       });
 
       // =========================
@@ -154,14 +189,19 @@ export class ListingTransactionHelper {
             id: updatedListing.id,
             title: updatedListing.title,
             description: updatedListing.description,
-            price: updatedListing.price,
+            price: {
+              Currency: updatedListing.currency,
+              Value: Number(updatedListing.priceValue),
+            },
             listingType: updatedListing.listingType,
             status: updatedListing.status,
             categoryId: updatedListing.categoryId,
           },
         },
       };
-    });
+    }
+  }
+  ); 
   }
   async deleteListingTransaction(listing: Listing) {
     const images = await this.prisma.listingImage.findMany({

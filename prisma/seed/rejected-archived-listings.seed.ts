@@ -1,5 +1,6 @@
 import {
     PrismaClient,
+    Currency,
     ListingStatus,
     ListingType,
     CategoryType,
@@ -76,7 +77,8 @@ description:
 "Apartment submitted without ownership documents",
 
 
-price:45000,
+priceValue:45000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,
@@ -145,7 +147,8 @@ description:
 "Old listing removed from active listings",
 
 
-price:30000,
+priceValue:30000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,

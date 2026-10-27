@@ -86,7 +86,8 @@ model Listing {
   categoryId       String            @map("category_id")
   title            String
   description      String
-  price            Decimal           @db.Decimal(12, 2)
+  priceValue       Decimal           @default(0) @map("price_value") @db.Decimal(15, 2)
+  currency         Currency          @default(Dollar)
   listingType      ListingType       @map("listing_type")
   status           ListingStatus     @default(pending)
   rating           Decimal?          @db.Decimal(2, 1)
@@ -109,6 +110,7 @@ model Listing {
   @@index([categoryId])
   @@index([status])
   @@index([isFeatured])
+  @@index([currency, priceValue])
   @@map("listings")
 }
 
@@ -166,6 +168,9 @@ model CarDetail {
   carModel            CarModel?            @relation(fields: [modelId], references: [id])
   parts               CarPart[]
 
+  @@index([bodyType])
+  @@index([brandId])
+  @@index([modelId])
   @@map("car_details")
 }
 
@@ -250,6 +255,11 @@ enum CategoryLevel {
   main
   sub
   detail
+}
+
+enum Currency {
+  Dollar
+  lira
 }
 
 enum ListingType {

@@ -8,8 +8,8 @@ import {
   IsBooleanString,
   IsUUID,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { ListingType } from '@prisma/client';
+import { Type, Transform } from 'class-transformer';
+import { Currency, ListingType } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GetPublicRealEstateDto {
@@ -43,6 +43,33 @@ export class GetPublicRealEstateDto {
   @Type(() => Number)
   @IsNumber()
   maxPrice?: number;
+
+  @ApiPropertyOptional({
+    enum: Currency,
+    example: Currency.Dollar,
+    description: 'Filter by Currency (Dollar or lira)',
+  })
+  @IsOptional()
+  @Transform(({ value, obj }) => {
+    const val = value ?? obj?.Currency;
+    if (typeof val === 'string') {
+      const lower = val.trim().toLowerCase();
+      if (lower === 'dollar' || lower === 'usd') return Currency.Dollar;
+      if (lower === 'lira' || lower === 'syp') return Currency.lira;
+    }
+    return val;
+  })
+  currency?: Currency;
+
+  @ApiPropertyOptional({ example: 'true' })
+  @IsOptional()
+  @IsBooleanString()
+  isNegotiable?: string;
+
+  @ApiPropertyOptional({ example: 'false' })
+  @IsOptional()
+  @IsBooleanString()
+  priceOnCall?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

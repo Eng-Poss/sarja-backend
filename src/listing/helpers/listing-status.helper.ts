@@ -3,7 +3,7 @@ import {
   BadRequestException,
   Injectable,
 } from '@nestjs/common';
-import { ListingStatus } from '@prisma/client';
+import { Currency, ListingStatus } from '@prisma/client';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ListingValidationHelper } from './listing-validation.helper';
@@ -14,6 +14,23 @@ export class ListingStatusHelper {
     private readonly prisma: PrismaService,
     private readonly validationHelper: ListingValidationHelper,
   ) {}
+
+  private formatListing(listing: any) {
+    if (!listing) return listing;
+    const { priceValue, currency, ...rest } = listing;
+    return {
+      ...rest,
+      price: {
+        Currency: currency ?? Currency.Dollar,
+        Value:
+          priceValue !== undefined && priceValue !== null
+            ? Number(priceValue)
+            : 0,
+      },
+      isNegotiable: Boolean(listing.isNegotiable),
+      priceOnCall: Boolean(listing.priceOnCall),
+    };
+  }
 
   async submitListing(id: string, userId: string) {
     const listing = await this.prisma.listing.findUnique({
@@ -49,7 +66,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing submitted successfully',
       data: {
-        listing: updateListing,
+        listing: this.formatListing(updateListing),
       },
     };
   }
@@ -81,7 +98,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing approved successfully',
       data: {
-        listing: updateListing,
+        listing: this.formatListing(updateListing),
       },
     };
   }
@@ -113,7 +130,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing rejected successfully',
       data: {
-        listing: updateListing,
+        listing: this.formatListing(updateListing),
       },
     };
   }
@@ -145,7 +162,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing archive successfully',
       data: {
-        listing: updateListing,
+        listing: this.formatListing(updateListing),
       },
     };
   }
@@ -171,7 +188,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing feature status updated successfully',
       data: {
-        listing: updatedListing,
+        listing: this.formatListing(updatedListing),
       },
     };
   }
@@ -198,7 +215,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing reservation status updated successfully',
       data: {
-        listing: updatedListing,
+        listing: this.formatListing(updatedListing),
       },
     };
   }
@@ -232,7 +249,7 @@ export class ListingStatusHelper {
     return {
       message: 'Listing restored successfully',
       data: {
-        listing: updatedListing,
+        listing: this.formatListing(updatedListing),
       },
     };
   }

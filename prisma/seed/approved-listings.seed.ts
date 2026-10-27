@@ -1,5 +1,6 @@
 import {
     PrismaClient,
+    Currency,
     ListingStatus,
     ListingType,
     RegistrationType,
@@ -110,7 +111,8 @@ description:
 "Excellent condition Hyundai Elantra with full maintenance history",
 
 
-price:14500,
+priceValue:14500,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,
@@ -201,7 +203,8 @@ description:
 "Modern SUV in very good condition",
 
 
-price:22000,
+priceValue:22000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,
@@ -274,7 +277,8 @@ description:
 "Apartment near city center with good finishing",
 
 
-price:65000,
+priceValue:65000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,
@@ -343,7 +347,8 @@ description:
 "Large villa with garden and private parking",
 
 
-price:180000,
+priceValue:180000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,
@@ -417,7 +422,8 @@ description:
 "Shop suitable for commercial activities",
 
 
-price:90000,
+priceValue:90000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,

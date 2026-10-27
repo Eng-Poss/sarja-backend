@@ -1,9 +1,7 @@
 import {
   IsString,
-  IsNumber,
   IsNotEmpty,
   IsEnum,
-  Min,
   ValidateNested,
   IsOptional,
   IsUUID,
@@ -13,6 +11,7 @@ import { CreateCarDetailDto } from './create-car-detail.dto';
 import { Type } from 'class-transformer';
 import { CreateRealEstateDetailDto } from './create-real-estate-detail.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PriceDto } from './price.dto';
 
 export class CreateListingDto {
   @ApiProperty({
@@ -33,13 +32,13 @@ export class CreateListingDto {
   description: string;
 
   @ApiProperty({
-    example: 18500.5,
+    type: PriceDto,
     description: 'Listing price',
   })
-  @IsNumber()
-  @IsNotEmpty()
-  @Min(1)
-  price: number;
+  @IsNotEmpty({ message: 'Price is required' })
+  @ValidateNested()
+  @Type(() => PriceDto)
+  price: PriceDto;
 
   @ApiProperty({
     enum: ListingType,

@@ -1,11 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  Currency,
   ListingType,
   RegistrationType,
   Transmission,
   MechanicalCondition,
 } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   IsOptional,
   IsInt,
@@ -73,6 +74,39 @@ export class GetListingsDto {
   @Type(() => Number)
   @IsNumber()
   maxPrice?: number;
+
+  @ApiPropertyOptional({
+    enum: Currency,
+    example: Currency.Dollar,
+    description: 'Filter by Currency (Dollar or lira)',
+  })
+  @IsOptional()
+  @Transform(({ value, obj }) => {
+    const val = value ?? obj?.Currency;
+    if (typeof val === 'string') {
+      const lower = val.trim().toLowerCase();
+      if (lower === 'dollar' || lower === 'usd') return Currency.Dollar;
+      if (lower === 'lira' || lower === 'syp') return Currency.lira;
+    }
+    return val;
+  })
+  currency?: Currency;
+
+  @ApiPropertyOptional({
+    example: 'true',
+    description: 'Filter negotiable listings',
+  })
+  @IsOptional()
+  @IsBooleanString()
+  isNegotiable?: string;
+
+  @ApiPropertyOptional({
+    example: 'false',
+    description: 'Filter price on call listings',
+  })
+  @IsOptional()
+  @IsBooleanString()
+  priceOnCall?: string;
 
   @ApiPropertyOptional({
     example: 'Toyota',

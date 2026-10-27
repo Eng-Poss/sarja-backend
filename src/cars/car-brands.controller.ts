@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -112,5 +112,51 @@ export class CarBrandsController {
   })
   remove(@Param('id', ParseUUIDPipe) id: string) { 
     return this.service.remove(id); 
+  }
+
+  @Get('body-types/:bodyType/brands')
+  @ApiParam({
+    name: 'bodyType',
+    enum: ['sedan', 'suv', 'hatchback', 'coupe', 'pickup', 'van', 'convertible'],
+  })
+  @ApiResponse({
+    status: 200,
+    schema: {
+      type: 'object',
+      example: {
+        bodyType: 'sedan',
+        brands: [
+          {
+            id: 'uuid-brand-1',
+            name: 'Toyota',
+            models: [
+              { id: 'uuid-model-1', name: 'Corolla' },
+              { id: 'uuid-model-2', name: 'Camry' },
+            ],
+          },
+          {
+            id: 'uuid-brand-2',
+            name: 'Hyundai',
+            models: [
+              { id: 'uuid-model-3', name: 'Elantra' },
+            ],
+          },
+        ],
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    schema: {
+      type: 'object',
+      example: {
+        statusCode: 400,
+        message: 'Invalid body type. Must be one of: sedan, suv, hatchback, coupe, pickup, van, convertible',
+        error: 'Bad Request',
+      },
+    },
+  })
+  async getBrandsByBodyType(@Param('bodyType') bodyType: string) {
+    return this.service.getBrandsByBodyType(bodyType);
   }
 }

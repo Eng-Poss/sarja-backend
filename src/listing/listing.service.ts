@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateListingDto } from './dto/create-listing.dto';
-import { Category, CategoryType, ListingStatus, Prisma } from '@prisma/client';
+import { Category, CategoryType, Currency, ListingStatus, Prisma } from '@prisma/client';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { UpdateListingDto } from './dto/update-listing.dto';
 import { ListingTransactionHelper } from './helpers/listing-transaction.helper';
@@ -50,6 +50,7 @@ export class ListingService {
     files?: Express.Multer.File[],
   ) {
     await this.validationHelper.validateUser(userId);
+    this.validationHelper.validatePriceStructure(dto);
     const detailType = this.validationHelper.validateDetailType(dto);
     if (detailType === CategoryType.car && dto.carDetail) {
       await this.validationHelper.validateCarBrandAndModel(
@@ -286,10 +287,7 @@ export class ListingService {
     return {
       message: 'User listings fetched successfully',
       data: {
-        listings: listings.map((listing) => ({
-          ...listing,
-          thumbnail: listing.images?.[0]?.imageUrl || null,
-        })),
+        listings: listings.map((listing) => this.formatListingResponse(listing)),
       },
     };
   }
@@ -325,13 +323,10 @@ export class ListingService {
         message: 'Listing not found',
       });
     }
-    const listingWithThumbnail = {
-      ...listing,
-      thumbnail: listing.images?.[0]?.imageUrl || null,
-    };
+
     return {
       data: {
-        listing: listingWithThumbnail,
+        listing: this.formatListingResponse(listing),
       },
     };
   }
@@ -436,8 +431,17 @@ export class ListingService {
       where.isFeatured = dto.isFeatured === 'true' || dto.isFeatured === true;
     }
 
+    const rawCurrency = dto.currency || dto.Currency;
+    if (rawCurrency) {
+      const lower = String(rawCurrency).trim().toLowerCase();
+      where.currency =
+        lower === 'lira' || lower === 'syp'
+          ? Currency.lira
+          : Currency.Dollar;
+    }
+
     if (dto.minPrice || dto.maxPrice) {
-      where.price = {
+      where.priceValue = {
         ...(dto.minPrice && { gte: Number(dto.minPrice) }),
         ...(dto.maxPrice && { lte: Number(dto.maxPrice) }),
       };
@@ -607,13 +611,25 @@ export class ListingService {
   //                 : null,
   //     };
   // }
-  private addThumbnail(listing: any) {
-    const { images, ...restOfListing } = listing;
+  private formatListingResponse(listing: any) {
+    if (!listing) return listing;
+    const { images, priceValue, currency, ...restOfListing } = listing;
 
     return {
       ...restOfListing,
-      thumbnail: images?.[0]?.imageUrl || null,
+      price: {
+        Currency: currency ?? Currency.Dollar,
+        Value:
+          priceValue !== undefined && priceValue !== null
+            ? Number(priceValue)
+            : 0,
+      },
+      thumbnail: images?.[0]?.imageUrl || listing.thumbnail || null,
     };
+  }
+
+  private addThumbnail(listing: any) {
+    return this.formatListingResponse(listing);
   }
 
   async restoreListing(id: string) {

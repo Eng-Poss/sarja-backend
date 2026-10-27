@@ -51,6 +51,55 @@ export class ListingValidationHelper {
     }
     return hasCar ? CategoryType.car : CategoryType.real_estate;
   }
+
+  public validatePriceStructure(dto: CreateListingDto) {
+    if (!dto.price) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Price is required',
+      });
+    }
+
+    const curr = dto.price.Currency || (dto.price as any).currency;
+    const val =
+      dto.price.Value !== undefined
+        ? dto.price.Value
+        : (dto.price as any).value;
+
+    if (!curr) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Price Currency is required',
+      });
+    }
+
+    const validCurrencies = [
+      'Dollar',
+      'dollar',
+      'lira',
+      'Lira',
+      'USD',
+      'SYP',
+    ];
+    if (!validCurrencies.includes(String(curr).trim())) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Price Currency must be Dollar or lira',
+      });
+    }
+
+    if (
+      val === undefined ||
+      val === null ||
+      isNaN(Number(val)) ||
+      Number(val) < 0
+    ) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Price Value must be a positive number',
+      });
+    }
+  }
   public async validateCategory(
     categoryId: string,
     detailType: CategoryType,

@@ -1,5 +1,6 @@
 import {
     PrismaClient,
+    Currency,
     ListingStatus,
     ListingType,
     RegistrationType,
@@ -96,7 +97,8 @@ description:
 "Toyota Corolla waiting for office approval",
 
 
-price:13000,
+priceValue:13000,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.buy,
@@ -174,7 +176,8 @@ description:
 "Apartment available for monthly rent approval",
 
 
-price:500,
+priceValue:500,
+currency:Currency.Dollar,
 
 
 listingType:ListingType.rental,

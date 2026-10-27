@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCarBrandDto } from './create-car-brand.dto';
 import { UpdateCarBrandDto } from './update-car-brand.dto';
@@ -33,5 +33,51 @@ export class CarBrandsService {
     if (!brand) throw new NotFoundException('Brand not found');
     if (brand.models.length > 0 || brand.carDetails.length > 0) throw new ConflictException('Cannot delete, brand is in use');
     return this.prisma.carBrand.delete({ where: { id } });
+  }
+
+  async getBrandsByBodyType(bodyType: string) {
+    const validBodyTypes = ['sedan', 'suv', 'hatchback', 'coupe', 'pickup', 'van', 'convertible'];
+    if (!validBodyTypes.includes(bodyType)) {
+      throw new BadRequestException('Invalid body type. Must be one of: sedan, suv, hatchback, coupe, pickup, van, convertible');
+    }
+
+    const brands = await this.prisma.carBrand.findMany({
+      where: {
+        models: {
+          some: {
+            carDetails: {
+              some: {
+                bodyType: bodyType as any,
+              },
+            },
+          },
+        },
+      },
+      include: {
+        models: {
+          where: {
+            carDetails: {
+              some: {
+                bodyType: bodyType as any,
+              },
+            },
+          },
+          orderBy: { name: 'asc' },
+        },
+      },
+      orderBy: { name: 'asc' }, 
+    });
+
+    return {
+      bodyType,
+      brands: brands.map((brand) => ({
+        id: brand.id,
+        name: brand.name,
+        models: brand.models.map((model) => ({
+          id: model.id,
+          name: model.name,
+        })),
+      })),
+    };
   }
 }
