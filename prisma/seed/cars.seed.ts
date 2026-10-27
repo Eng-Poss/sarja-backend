@@ -1,5 +1,3 @@
-import { PrismaClient } from '@prisma/client';
-
 const CARS: Record<string, string[]> = {
   "Hyundai": [
     "Avante", "Elantra", "Accent", "Verna", "Pride", "Tucson", "Santa Fe", 
@@ -148,25 +146,32 @@ const CARS: Record<string, string[]> = {
     "Lioncel"
   ]
 };
+import { PrismaClient } from '@prisma/client';
+
 
 export async function seedCars(prisma: PrismaClient) {
-  console.log('🚗 جاري إضافة ماركات وموديلات السيارات (مخصصة للسوق السوري)...');
+  console.log('🧹 جاري تنظيف بيانات السيارات القديمة من قاعدة البيانات...');
+  
+  // 1. حذف الموديلات أولاً (لتجنب أخطاء علاقات Foreign Key)
+  await prisma.carModel.deleteMany({});
+  
+  // 2. حذف الماركات
+  await prisma.carBrand.deleteMany({});
+  
+  console.log('✅ تم تنظيف البيانات القديمة بنجاح.');
+  console.log('🚗 جاري إضافة ماركات وموديلات السيارات (مخصصة للسوق المحلي)...');
 
   let modelsCount = 0;
   for (const [brandName, models] of Object.entries(CARS)) {
-    const brand = await prisma.carBrand.upsert({
-      where: { name: brandName },
-      update: {},
-      create: { name: brandName },
+    const brand = await prisma.carBrand.create({
+      data: { name: brandName },
     });
 
-    // لا يكرّر الموديلات الموجودة، ولا يمس ما أضافه الأدمن
     await prisma.carModel.createMany({
       data: models.map((name) => ({ brandId: brand.id, name })),
-      skipDuplicates: true,
     });
     modelsCount += models.length;
   }
 
-  console.log(`✅ تم بنجاح: ${Object.keys(CARS).length} ماركة، و ${modelsCount} موديل`);
+  console.log(`🎉 تم بنجاح: ${Object.keys(CARS).length} ماركة، و ${modelsCount} موديل جديد ونظيف.`);
 }
