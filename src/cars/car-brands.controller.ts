@@ -24,10 +24,7 @@ export class CarBrandsController {
           name: 'Toyota',
           createdAt: '2026-10-25T10:00:00.000Z',
           updatedAt: '2026-10-25T10:00:00.000Z',
-          models: [
-            { id: 'uuid-model-1', brandId: 'uuid-brand-1', name: 'Corolla' },
-            { id: 'uuid-model-2', brandId: 'uuid-brand-1', name: 'Camry' }
-          ]
+        
         }
       ]
     }
