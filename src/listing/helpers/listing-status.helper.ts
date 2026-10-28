@@ -14,10 +14,12 @@ export class ListingStatusHelper {
     private readonly prisma: PrismaService,
     private readonly validationHelper: ListingValidationHelper,
   ) {}
-
   private formatListing(listing: any) {
     if (!listing) return listing;
-    const { priceValue, currency, ...rest } = listing;
+    
+    // ✅ استبعاد صريح للحقول غير المرغوبة
+    const { priceValue, currency, officeId, isNegotiable, priceOnCall, ...rest } = listing;
+    
     return {
       ...rest,
       price: {
@@ -27,11 +29,8 @@ export class ListingStatusHelper {
             ? Number(priceValue)
             : 0,
       },
-      isNegotiable: Boolean(listing.isNegotiable),
-      priceOnCall: Boolean(listing.priceOnCall),
     };
   }
-
   async submitListing(id: string, userId: string) {
     const listing = await this.prisma.listing.findUnique({
       where: {

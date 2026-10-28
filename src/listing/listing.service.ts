@@ -613,10 +613,22 @@ export class ListingService {
   // }
   private formatListingResponse(listing: any) {
     if (!listing) return listing;
-    const { images, priceValue, currency, ...restOfListing } = listing;
+    
+    // ✅ استبعاد صريح ومتعمد لهذه الحقول نهائياً من الرد
+    const { 
+      images, 
+      priceValue, 
+      currency, 
+      officeId, 
+      isNegotiable, 
+      priceOnCall, 
+      ...restOfListing 
+    } = listing;
+
     const safePriceValue = priceValue 
       ? Number(priceValue.toString()) 
       : 0;
+
     return {
       ...restOfListing,
       price: {
@@ -626,7 +638,7 @@ export class ListingService {
       thumbnail: images?.[0]?.imageUrl || listing.thumbnail || null,
     };
   }
-
+  
   private addThumbnail(listing: any) {
     return this.formatListingResponse(listing);
   }
