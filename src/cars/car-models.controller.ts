@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CarClass, UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/ roles.guard';
@@ -90,5 +90,25 @@ export class CarModelsController {
   })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.remove(id);
+  }
+
+
+  @Get()
+  @ApiQuery({ name: 'bodyType', required: false, enum: CarClass})
+  @ApiResponse({
+    status: 200,
+    schema: {
+      type: 'array',
+      example: [
+        { id: 'uuid-corolla', name: 'Corolla', bodyTypes: ['sedan', 'hatchback'] },
+        { id: 'uuid-camry', name: 'Camry', bodyTypes: ['sedan'] }
+      ]
+    }
+  })
+  findAllByBrand(
+    @Param('brandId', ParseUUIDPipe) brandId: string,
+    @Query('bodyType') bodyType?: string,
+  ) {
+    return this.service.findAllByBrand(brandId, bodyType);
   }
 }

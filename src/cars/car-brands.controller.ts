@@ -113,31 +113,4 @@ export class CarBrandsController {
   remove(@Param('id', ParseUUIDPipe) id: string) { 
     return this.service.remove(id); 
   }
-
-
-  @Get('hierarchy')
-  @ApiOperation({ summary: 'جلب الهيكل الهرمي حسب نوع الهيكل' })
-  @ApiQuery({ name: 'bodyType', required: true, enum: CarClass })
-  @ApiResponse({
-    status: 200,
-    schema: {
-      type: 'object',
-      example: {
-        bodyType: 'sedan',
-        brands: [
-          {
-            id: 'uuid-toyota',
-            name: 'Toyota',
-            models: [
-              { id: 'uuid-corolla', name: 'Corolla' },
-              { id: 'uuid-camry', name: 'Camry' },
-            ],
-          },
-        ],
-      },
-    },
-  })
-  getHierarchyByBodyType(@Query('bodyType') bodyType: string) {
-    return this.service.getHierarchyByBodyType(bodyType);
-  }
 }

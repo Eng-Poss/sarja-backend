@@ -35,43 +35,4 @@ export class CarBrandsService {
     if (brand.models.length > 0 || brand.carDetails.length > 0) throw new ConflictException('Cannot delete, brand is in use');
     return this.prisma.carBrand.delete({ where: { id } });
   }
-
-  async getHierarchyByBodyType(bodyType: string) {
-    if (!Object.values(CarClass).includes(bodyType as CarClass)) {
-      throw new BadRequestException('Invalid body type');
-    }
-
-    const brands = await this.prisma.carBrand.findMany({
-      where: {
-        models: {
-          some: {
-            bodyTypes: {
-              has: bodyType as CarClass, // ✅ البحث داخل المصفوفة
-            },
-          },
-        },
-      },
-      include: {
-        models: {
-          where: {
-            bodyTypes: {
-              has: bodyType as CarClass, // ✅ فلترة الموديلات الداخلية أيضاً
-            },
-          },
-          orderBy: { name: 'asc' },
-          select: { id: true, name: true, bodyTypes: true }, // إرجاع المصفوفة للفرونت إند (اختياري)
-        },
-      },
-      orderBy: { name: 'asc' },
-    });
-
-    return {
-      bodyType,
-      brands: brands.map((brand) => ({
-        id: brand.id,
-        name: brand.name,
-        models: brand.models.map(m => ({ id: m.id, name: m.name })),
-      })),
-    };
-  }
 }
