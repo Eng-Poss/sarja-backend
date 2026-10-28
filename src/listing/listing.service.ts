@@ -614,15 +614,14 @@ export class ListingService {
   private formatListingResponse(listing: any) {
     if (!listing) return listing;
     const { images, priceValue, currency, ...restOfListing } = listing;
-
+    const safePriceValue = priceValue 
+      ? Number(priceValue.toString()) 
+      : 0;
     return {
       ...restOfListing,
       price: {
-        Currency: currency ?? Currency.Dollar,
-        Value:
-          priceValue !== undefined && priceValue !== null
-            ? Number(priceValue)
-            : 0,
+        Currency: currency || 'Dollar', 
+        Value: safePriceValue,
       },
       thumbnail: images?.[0]?.imageUrl || listing.thumbnail || null,
     };
