@@ -11,7 +11,7 @@ export class CarBrandsService {
   async findAll() {
     return this.prisma.carBrand.findMany({
       orderBy: { name: 'asc' },
-      include: { models: { orderBy: { name: 'asc' } } },
+      // include: { models: { orderBy: { name: 'asc' } } },
     });
   }
 
