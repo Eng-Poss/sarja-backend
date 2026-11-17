@@ -163,14 +163,26 @@ model CarDetail {
   updatedAt           DateTime             @updatedAt
   registrationType    RegistrationType?    @map("registration_type")
   fuelType            FuelType?
-  listing             Listing              @relation(fields: [listingId], references: [id])
-  carBrand            CarBrand?            @relation(fields: [brandId], references: [id])
-  carModel            CarModel?            @relation(fields: [modelId], references: [id])
-  parts               CarPart[]
+  governorateId       Int?                 @map("governorate_id")
+  districtId          Int?                 @map("district_id")
+  villageId           Int?                 @map("village_id")
+  street              String?
+  landmark            String?
+  governorate         Governorate?         @relation(fields: [governorateId], references: [id])
+  district            District?            @relation(fields: [districtId], references: [id])
+  village             Village?             @relation(fields: [villageId], references: [id])
+
+  listing  Listing   @relation(fields: [listingId], references: [id])
+  carBrand CarBrand? @relation(fields: [brandId], references: [id])
+  carModel CarModel? @relation(fields: [modelId], references: [id])
+  parts    CarPart[]
 
   @@index([bodyType])
   @@index([brandId])
   @@index([modelId])
+  @@index([governorateId])
+  @@index([districtId])
+  @@index([villageId])
   @@map("car_details")
 }
 
@@ -194,11 +206,14 @@ model RealEstateDetail {
   subCategoryId   String           @map("sub_category_id")
   areaLand        Float?           @map("area_land")
   areaResidential Float?           @map("area_residential")
-  floors          Int?
+  floorNumber     Int?             @map("floor_number") // رقم الطابق (للشقق والمكاتب)
+  totalFloors     Int?             @map("total_floors") // عدد طوابق المبنى (للفلل والبيوت)
   rooms           Int?
-  region          String?
-  village         String?
+  governorateId   Int?             @map("governorate_id")
+  districtId      Int?             @map("district_id")
+  villageId       Int?             @map("village_id")
   street          String?
+  landmark        String?
   latitude        Float?
   longitude       Float?
   createdAt       DateTime         @default(now())
@@ -211,7 +226,9 @@ model RealEstateDetail {
   @@index([listingId])
   @@index([subCategoryId])
   @@index([ownershipId])
-  @@index([region])
+  @@index([governorateId])
+  @@index([districtId])
+  @@index([villageId])
   @@map("real_estate_details")
 }
 
@@ -511,4 +528,36 @@ model CarModel {
   @@index([brandId])
   @@index([bodyTypes])
   @@map("car_models")
+}
+
+model Governorate {
+  id         Int         @id
+  name       String
+  districts  District[]
+  carDetails CarDetail[]
+
+  @@map("governorates")
+}
+
+model District {
+  id            Int         @id
+  name          String
+  governorateId Int         @map("governorate_id")
+  governorate   Governorate @relation(fields: [governorateId], references: [id])
+  villages      Village[]
+  carDetails    CarDetail[]
+
+  @@index([governorateId])
+  @@map("districts")
+}
+
+model Village {
+  id         Int         @id
+  name       String
+  districtId Int         @map("district_id")
+  district   District    @relation(fields: [districtId], references: [id])
+  carDetails CarDetail[]
+
+  @@index([districtId])
+  @@map("villages")
 }

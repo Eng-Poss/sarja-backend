@@ -1,9 +1,10 @@
-    import { PrismaClient } from '@prisma/client';
-    import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { seedCategories } from './seed/categories.seed';
 import { seedOwnershipStatuses } from './seed/ownership-status.seed';
 import { seedUsers } from './seed/users.seed';
 import { seedCars } from './seed/cars.seed';
+import { seedLocations } from './seed/locations.seed';
 
 
     const adapter = new PrismaPg({
@@ -21,6 +22,8 @@ import { seedCars } from './seed/cars.seed';
 
     await seedOwnershipStatuses(prisma);
     await seedCars(prisma);
+
+    await seedLocations(prisma);
 
     console.log('Database seeded successfully');
 

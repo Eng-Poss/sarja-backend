@@ -107,4 +107,30 @@ export class CreateCarDetailDto {
   @Type(() => CreateCarPartDto)
   @ValidateNested({ each: true })
   parts?: CreateCarPartDto[];
+
+  @ApiPropertyOptional({ example: 1, description: 'معرّف المحافظة' })
+  @IsInt()
+  @IsOptional()
+  governorateId?: number;
+
+  @ApiPropertyOptional({ example: 101, description: 'معرّف المنطقة/القضاء' })
+  @IsInt()
+  @IsOptional()
+  districtId?: number;
+
+  @ApiPropertyOptional({ example: 10101, description: 'معرّف القرية/الحي' })
+  @IsInt()
+  @IsOptional()
+  villageId?: number;
+
+  @ApiPropertyOptional({ example: 'شارع المطار', description: 'اسم الشارع' })
+  @IsString()
+  @IsOptional()
+  street?: string;
+
+  @ApiPropertyOptional({ example: 'بجانب جامع النور', description: 'نقطة دلالية' })
+  @IsString()
+  @IsOptional()
+  landmark?: string;
 }
+

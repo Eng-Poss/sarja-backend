@@ -47,11 +47,21 @@ export class CreateRealEstateDetailDto {
 
   @ApiPropertyOptional({
     example: 2,
+    description: 'رقم الطابق (يُستخدم للشقق، المكاتب، والمحلات)',
   })
   @IsInt()
   @IsOptional()
   @Min(1)
-  floors?: number;
+  floorNumber?: number;
+
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'إجمالي عدد طوابق المبنى (يُستخدم للبيوت، الفلل، والمستودعات)',
+  })
+  @IsInt()
+  @IsOptional()
+  @Min(1)
+  totalFloors?: number;
 
   @ApiPropertyOptional({
     example: 5,
@@ -60,14 +70,21 @@ export class CreateRealEstateDetailDto {
   @IsOptional()
   @Min(1)
   rooms?: number;
-  // في ملف CreateRealEstateDetailDto.ts
 
-  @ApiPropertyOptional({
-    example: 'As-Suwayda',
-  })
-  @IsOptional() 
-  @IsString()
-  region?: string;
+  @ApiPropertyOptional({ example: 1, description: 'معرّف المحافظة' })
+  @IsInt()
+  @IsOptional()
+  governorateId?: number;
+
+  @ApiPropertyOptional({ example: 101, description: 'معرّف المنطقة/القضاء' })
+  @IsInt()
+  @IsOptional()
+  districtId?: number;
+
+  @ApiPropertyOptional({ example: 10101, description: 'معرّف القرية/الحي' })
+  @IsInt()
+  @IsOptional()
+  villageId?: number;
 
   @ApiPropertyOptional({
     example: 'Salkhad',
@@ -82,6 +99,14 @@ export class CreateRealEstateDetailDto {
   @IsOptional() 
   @IsString()
   street?: string;
+
+  @ApiPropertyOptional({
+    description: 'نقطة دلالية أو معلم بارز قريب من العقار',
+  })
+  @IsOptional() 
+  @IsString()
+  landmark?: string;
+
 
   @ApiPropertyOptional({
     example: 32.7089,
