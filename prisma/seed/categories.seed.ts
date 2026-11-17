@@ -1,7 +1,7 @@
 import { PrismaClient, CategoryType, CategoryLevel } from '@prisma/client';
 
 export async function seedCategories(prisma: PrismaClient) {
-    console.log('🏢 جاري إضافة تصنيفات العقارات...');
+    console.log('🏢 جاري إضافة/تحديث تصنيفات العقارات...');
 
     // 1. العقارات (المستوى الرئيسي)
     let realEstateMain = await prisma.category.findFirst({
@@ -34,13 +34,22 @@ export async function seedCategories(prisma: PrismaClient) {
         });
     }
 
-    // 3. تفاصيل السكني
-    const residentialDetails = ['Apartment', 'House', 'Villa', 'Roof'];
+    // 3. تفاصيل السكني (تمت الإضافة والتوسيع)
+    const residentialDetails = [
+        'Apartment',       // شقة
+        'House',           // بيت / منزل
+        'Villa',           // فيلا
+        'Roof',            // سطح / دور
+        'Chalet',          // شاليه
+        'Compound',        // مجمع سكني
+        'Farmhouse',       // مزرعة سكنية
+        'Room for Rent'    // غرفة للإيجار
+    ];
+    
     for (const name of residentialDetails) {
         const exists = await prisma.category.findFirst({
             where: { name, parentId: residentialSub.id },
         });
-
         if (!exists) {
             await prisma.category.create({
                 data: {
@@ -69,13 +78,21 @@ export async function seedCategories(prisma: PrismaClient) {
         });
     }
 
-    // 5. تفاصيل التجاري
-    const commercialDetails = ['Shop', 'Office', 'Warehouse'];
+    // 5. تفاصيل التجاري (تمت الإضافة والتوسيع)
+    const commercialDetails = [
+        'Shop',            // محل تجاري
+        'Office',          // مكتب
+        'Warehouse',       // مستودع
+        'Showroom',        // صالة عرض
+        'Workshop',        // ورشة / معمل صغير
+        'Full Building',   // بناء كامل للبيع
+        'Hotel'            // فندق / نزل
+    ];
+
     for (const name of commercialDetails) {
         const exists = await prisma.category.findFirst({
             where: { name, parentId: commercialSub.id },
         });
-
         if (!exists) {
             await prisma.category.create({
                 data: {
@@ -88,7 +105,7 @@ export async function seedCategories(prisma: PrismaClient) {
         }
     }
 
-    // 6. زراعي (المستوى الفرعي)
+    // 6. زراعي وأراضي (المستوى الفرعي)
     let agriculturalSub = await prisma.category.findFirst({
         where: { name: 'Agricultural', parentId: realEstateMain.id },
     });
@@ -104,13 +121,20 @@ export async function seedCategories(prisma: PrismaClient) {
         });
     }
 
-    // 7. تفاصيل الزراعي
-    const agriculturalDetails = ['Planted', 'Unplanted', 'Barren Land', 'Reclaimed Land'];
+    // 7. تفاصيل الزراعي والأراضي (تمت الإضافة والتوسيع)
+    const agriculturalDetails = [
+        'Planted',             // أرض زراعية مثمرة
+        'Unplanted',           // أرض زراعية غير مثمرة
+        'Barren Land',         // أرض بور
+        'Reclaimed Land',      // أرض مستصلحة
+        'Agricultural Farm',   // مزرعة متكاملة (مع بناء)
+        'Industrial Land'      // أرض صناعية / استثمارية
+    ];
+
     for (const name of agriculturalDetails) {
         const exists = await prisma.category.findFirst({
             where: { name, parentId: agriculturalSub.id },
         });
-
         if (!exists) {
             await prisma.category.create({
                 data: {
@@ -123,7 +147,7 @@ export async function seedCategories(prisma: PrismaClient) {
         }
     }
 
-    console.log('🚗 جاري إضافة تصنيف السيارات الرئيسي...');
+    console.log('🚗 جاري التأكد من تصنيف السيارات الرئيسي...');
 
     // 8. السيارات (المستوى الرئيسي فقط)
     let carsMain = await prisma.category.findFirst({
@@ -140,7 +164,5 @@ export async function seedCategories(prisma: PrismaClient) {
         });
     }
 
-    // ✅ تم حذف حلقة ماركات السيارات (carBrands) تماماً من هنا
-
-    console.log('✅ تم إضافة التصنيفات بنجاح! (ملاحظة: ماركات السيارات تُرسل كنص String وليست تصنيفات)');
+    console.log('✅ تم إضافة/تحديث التصنيفات بنجاح!');
 }
