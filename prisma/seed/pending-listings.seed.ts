@@ -197,16 +197,13 @@ subCategoryId:apartmentCategory.id,
 areaResidential:100,
 
 
-floors:2,
 
 
 rooms:3,
 
 
-region:"Suwayda",
 
 
-village:"City Center",
 
 
 street:"University Road",

@@ -99,13 +99,10 @@ subCategoryId:apartmentCategory.id,
 
 areaResidential:110,
 
-floors:2,
 
 rooms:3,
 
-region:"Suwayda",
 
-village:"Old City",
 
 street:"Main Road",
 
@@ -169,13 +166,10 @@ subCategoryId:apartmentCategory.id,
 
 areaResidential:90,
 
-floors:1,
 
 rooms:2,
 
-region:"Suwayda",
 
-village:"Village Area",
 
 street:"Old Street",
 

@@ -297,15 +297,12 @@ subCategoryId:apartmentCategory.id,
 areaResidential:120,
 
 
-floors:3,
 
 
 rooms:4,
 
 
-region:"Suwayda",
 
-village:"City Center",
 
 street:"Main Street",
 
@@ -370,16 +367,13 @@ areaLand:500,
 areaResidential:250,
 
 
-floors:2,
 
 
 rooms:7,
 
 
-region:"Suwayda",
 
 
-village:"Countryside",
 
 
 street:"Villa Area",
@@ -442,13 +436,11 @@ subCategoryId:shopCategory.id,
 areaResidential:80,
 
 
-floors:1,
 
 
 rooms:2,
 
 
-region:"Suwayda",
 
 
 street:"Market Street",
