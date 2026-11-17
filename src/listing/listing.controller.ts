@@ -146,11 +146,12 @@ export class ListingController {
   @ApiConsumes('multipart/form-data') 
   @ApiOperation({
     summary: 'Create new listing with optional images',
-    description: `Send as multipart/form-data:
-- **data**: Stringified JSON string representing CreateListingDto.
-- **images**: Array of image files (up to 20 images).
+    description: `Send request as **multipart/form-data**:
+- **data**: Stringified JSON string representing \`CreateListingDto\` (copy from the examples below).
+- **images**: Array of binary image files (up to 20 images).
 
-**Business Rules for Front-End:**
+---
+### 📌 Rules for Front-End:
 1. **Price Currency**: Must be either \`"Dollar"\` or \`"lira"\`.
 2. **Listing Type**: Must be \`"buy"\`, \`"rental"\`, or \`"investment"\`.
 3. **Cars**:
@@ -159,7 +160,149 @@ export class ListingController {
 4. **Real Estate Categories**:
    - **Lands / Agricultural**: Provide \`areaLand\` and \`ownershipId\` (omit floors/rooms).
    - **Apartments / Offices / Shops / Showrooms**: Provide \`floorNumber\` and \`areaResidential\`.
-   - **Villas / Independent Houses**: Provide \`totalFloors\`, \`areaLand\`, \`areaResidential\`, and \`rooms\`.`,
+   - **Villas / Independent Houses**: Provide \`totalFloors\`, \`areaLand\`, \`areaResidential\`, and \`rooms\`.
+
+---
+### 📋 Ready-to-Use JSON Examples for "data":
+
+#### 1️⃣ Car Listing with Replaced Parts (\`used_parts\`)
+\`\`\`json
+{
+  "title": "2018 Kia Cerato",
+  "description": "Personal use with regular maintenance history.",
+  "listingType": "buy",
+  "categoryId": "21e3b52f-4bd8-493b-a73c-2b4c6815c79a",
+  "price": {
+    "Currency": "Dollar",
+    "Value": 12500
+  },
+  "carDetail": {
+    "company": "Kia",
+    "model": "Cerato",
+    "brandId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "modelId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "bodyType": "sedan",
+    "year": 2018,
+    "odometer": 120000,
+    "registrationType": "old",
+    "transmission": "automatic",
+    "fuelType": "gasoline",
+    "mechanicalCondition": "used_parts",
+    "usedPartsDetails": "Replaced engine in 2023, new front shock absorbers",
+    "governorateId": 1,
+    "districtId": 101,
+    "villageId": 10101,
+    "landmark": "Near Al-Bassel Roundabout"
+  }
+}
+\`\`\`
+
+#### 2️⃣ Car Listing in Clean Condition (\`clean\`)
+\`\`\`json
+{
+  "title": "2022 Hyundai Tucson",
+  "description": "Factory condition with zero paint or part replacements.",
+  "listingType": "buy",
+  "categoryId": "21e3b52f-4bd8-493b-a73c-2b4c6815c79a",
+  "price": {
+    "Currency": "Dollar",
+    "Value": 24000
+  },
+  "carDetail": {
+    "company": "Hyundai",
+    "model": "Tucson",
+    "brandId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "modelId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "bodyType": "suv",
+    "year": 2022,
+    "odometer": 35000,
+    "registrationType": "new",
+    "transmission": "automatic",
+    "fuelType": "gasoline",
+    "mechanicalCondition": "clean",
+    "governorateId": 1,
+    "districtId": 101,
+    "villageId": 10101
+  }
+}
+\`\`\`
+
+#### 3️⃣ Real Estate - Agricultural / Bare Land
+\`\`\`json
+{
+  "title": "Agricultural Land with Olive Trees",
+  "description": "Fertile land with water well and electricity available.",
+  "listingType": "buy",
+  "categoryId": "bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550",
+  "price": {
+    "Currency": "Dollar",
+    "Value": 45000
+  },
+  "realEstateDetail": {
+    "subCategoryId": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "ownershipId": "d4e5f6a7-b8c9-0123-def1-234567890123",
+    "areaLand": 5000,
+    "governorateId": 1,
+    "districtId": 101,
+    "villageId": 10101,
+    "landmark": "Main Farm Road",
+    "latitude": 32.7089,
+    "longitude": 36.5668
+  }
+}
+\`\`\`
+
+#### 4️⃣ Real Estate - Commercial Shop / Showroom / Apartment (Rental in Lira)
+\`\`\`json
+{
+  "title": "Commercial Shop / Showroom for Rent",
+  "description": "Wide glass facade in a prime commercial location.",
+  "listingType": "rental",
+  "categoryId": "bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550",
+  "price": {
+    "Currency": "lira",
+    "Value": 6000000
+  },
+  "realEstateDetail": {
+    "subCategoryId": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "ownershipId": "d4e5f6a7-b8c9-0123-def1-234567890123",
+    "areaResidential": 90,
+    "floorNumber": 1,
+    "governorateId": 1,
+    "districtId": 101,
+    "villageId": 10101,
+    "street": "Al-Nasr Street",
+    "landmark": "Opposite Bemo Bank"
+  }
+}
+\`\`\`
+
+#### 5️⃣ Real Estate - Villa / Independent House
+\`\`\`json
+{
+  "title": "Independent 2-Floor Villa with Garden",
+  "description": "Modern build with private garage and surrounding garden.",
+  "listingType": "buy",
+  "categoryId": "bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550",
+  "price": {
+    "Currency": "Dollar",
+    "Value": 180000
+  },
+  "realEstateDetail": {
+    "subCategoryId": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "ownershipId": "d4e5f6a7-b8c9-0123-def1-234567890123",
+    "areaLand": 600,
+    "areaResidential": 320,
+    "totalFloors": 2,
+    "rooms": 6,
+    "governorateId": 1,
+    "districtId": 101,
+    "villageId": 10101,
+    "landmark": "Old Al-Qurayya Road"
+  }
+}
+\`\`\`
+`,
   })
   @ApiBody({
     schema: {
@@ -168,7 +311,7 @@ export class ListingController {
       properties: {
         data: {
           type: 'string',
-          description: 'Stringified JSON of CreateListingDto. Choose one of the examples below.',
+          description: 'Stringified JSON of CreateListingDto. Copy any example from the description above.',
           example: JSON.stringify(
             {
               title: '2018 Kia Cerato',
@@ -206,176 +349,6 @@ export class ListingController {
           type: 'array',
           items: { type: 'string', format: 'binary' },
           description: 'Optional image files (max 20)',
-        },
-      },
-    },
-    examples: {
-      '1. Car (used parts)': {
-        summary: 'Car with replaced/repaired parts (used_parts)',
-        description: 'Requires usedPartsDetails explaining replaced parts',
-        value: {
-          data: JSON.stringify(
-            {
-              title: '2018 Kia Cerato',
-              description: 'Personal use with regular maintenance history.',
-              listingType: 'buy',
-              categoryId: '21e3b52f-4bd8-493b-a73c-2b4c6815c79a',
-              price: {
-                Currency: 'Dollar',
-                Value: 12500,
-              },
-              carDetail: {
-                company: 'Kia',
-                model: 'Cerato',
-                brandId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-                modelId: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
-                bodyType: 'sedan',
-                year: 2018,
-                odometer: 120000,
-                registrationType: 'old',
-                transmission: 'automatic',
-                fuelType: 'gasoline',
-                mechanicalCondition: 'used_parts',
-                usedPartsDetails: 'Replaced engine in 2023, new front shock absorbers',
-                governorateId: 1,
-                districtId: 101,
-                villageId: 10101,
-                landmark: 'Near Al-Bassel Roundabout',
-              },
-            },
-            null,
-            2,
-          ),
-        },
-      },
-      '2. Car (clean)': {
-        summary: 'Car in clean condition (clean)',
-        description: 'Clean condition without part replacement (usedPartsDetails omitted)',
-        value: {
-          data: JSON.stringify(
-            {
-              title: '2022 Hyundai Tucson',
-              description: 'Factory condition with zero paint or part replacements.',
-              listingType: 'buy',
-              categoryId: '21e3b52f-4bd8-493b-a73c-2b4c6815c79a',
-              price: {
-                Currency: 'Dollar',
-                Value: 24000,
-              },
-              carDetail: {
-                company: 'Hyundai',
-                model: 'Tucson',
-                brandId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-                modelId: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
-                bodyType: 'suv',
-                year: 2022,
-                odometer: 35000,
-                registrationType: 'new',
-                transmission: 'automatic',
-                fuelType: 'gasoline',
-                mechanicalCondition: 'clean',
-                governorateId: 1,
-                districtId: 101,
-                villageId: 10101,
-              },
-            },
-            null,
-            2,
-          ),
-        },
-      },
-      '3. Real Estate - Land': {
-        summary: 'Agricultural or bare land',
-        description: 'Land listing using areaLand and ownershipId (no floorNumber or rooms)',
-        value: {
-          data: JSON.stringify(
-            {
-              title: 'Agricultural Land with Olive Trees',
-              description: 'Fertile land with water well and electricity available.',
-              listingType: 'buy',
-              categoryId: 'bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550',
-              price: {
-                Currency: 'Dollar',
-                Value: 45000,
-              },
-              realEstateDetail: {
-                subCategoryId: 'c3d4e5f6-a7b8-9012-cdef-123456789012',
-                ownershipId: 'd4e5f6a7-b8c9-0123-def1-234567890123',
-                areaLand: 5000,
-                governorateId: 1,
-                districtId: 101,
-                villageId: 10101,
-                landmark: 'Main Farm Road',
-                latitude: 32.7089,
-                longitude: 36.5668,
-              },
-            },
-            null,
-            2,
-          ),
-        },
-      },
-      '4. Real Estate - Commercial Shop / Showroom': {
-        summary: 'Commercial shop or showroom for rent',
-        description: 'Uses floorNumber, areaResidential, and price in lira',
-        value: {
-          data: JSON.stringify(
-            {
-              title: 'Commercial Shop / Showroom for Rent',
-              description: 'Wide glass facade in a prime commercial location.',
-              listingType: 'rental',
-              categoryId: 'bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550',
-              price: {
-                Currency: 'lira',
-                Value: 6000000,
-              },
-              realEstateDetail: {
-                subCategoryId: 'c3d4e5f6-a7b8-9012-cdef-123456789012',
-                ownershipId: 'd4e5f6a7-b8c9-0123-def1-234567890123',
-                areaResidential: 90,
-                floorNumber: 1,
-                governorateId: 1,
-                districtId: 101,
-                villageId: 10101,
-                street: 'Al-Nasr Street',
-                landmark: 'Opposite Bemo Bank',
-              },
-            },
-            null,
-            2,
-          ),
-        },
-      },
-      '5. Real Estate - Villa / House': {
-        summary: 'Villa or independent house',
-        description: 'Uses totalFloors, areaLand, areaResidential, and rooms',
-        value: {
-          data: JSON.stringify(
-            {
-              title: 'Independent 2-Floor Villa with Garden',
-              description: 'Modern build with private garage and surrounding garden.',
-              listingType: 'buy',
-              categoryId: 'bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550',
-              price: {
-                Currency: 'Dollar',
-                Value: 180000,
-              },
-              realEstateDetail: {
-                subCategoryId: 'c3d4e5f6-a7b8-9012-cdef-123456789012',
-                ownershipId: 'd4e5f6a7-b8c9-0123-def1-234567890123',
-                areaLand: 600,
-                areaResidential: 320,
-                totalFloors: 2,
-                rooms: 6,
-                governorateId: 1,
-                districtId: 101,
-                villageId: 10101,
-                landmark: 'Old Al-Qurayya Road',
-              },
-            },
-            null,
-            2,
-          ),
         },
       },
     },
