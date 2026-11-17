@@ -147,11 +147,10 @@ export class ListingController {
   @ApiOperation({
     summary: 'Create new listing with optional images',
     description: `Send request as **multipart/form-data**:
-- **data**: Stringified JSON string representing \`CreateListingDto\` (copy from the examples below).
-- **images**: Array of binary image files (up to 20 images).
+
 
 ---
-### 📌 Rules for Front-End:
+###  Rules for Front-End:
 1. **Price Currency**: Must be either \`"Dollar"\` or \`"lira"\`.
 2. **Listing Type**: Must be \`"buy"\`, \`"rental"\`, or \`"investment"\`.
 3. **Cars**:
@@ -163,7 +162,6 @@ export class ListingController {
    - **Villas / Independent Houses**: Provide \`totalFloors\`, \`areaLand\`, \`areaResidential\`, and \`rooms\`.
 
 ---
-### 📋 Ready-to-Use JSON Examples for "data":
 
 #### 1️⃣ Car Listing with Replaced Parts (\`used_parts\`)
 \`\`\`json
