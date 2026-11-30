@@ -1,98 +1,259 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Sarja Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+خلفية API لمشروع **Sarja**، سوق يجمع الإعلانات العقارية وإعلانات السيارات مع نظام حسابات ومراجعات وتقييمات وبرنامج ولاء قائم على النقاط، وكودات QR، ومحطات الوقود والبقالة.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+يعمل المشروع بـ NestJS وTypeScript ويتصل بقاعدة PostgreSQL عبر Prisma، ويستخدم Supabase لتخزين صور الإعلانات، وتسجيل الرموز والتحقق من الهاتف عبر WhatsApp/Bayan، وJWT للمصادقة.
 
-## Description
+## ماذا يوفر المشروع؟
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- إنشاء الحسابات وتسجيل الدخول عبر رقم الهاتف وكلمة المرور.
+- تسجيل الهاتف والتحقق منه وإعادة تعيين كلمة المرور عبر رموز OTP مرسلة على WhatsApp.
+- أدوار المستخدمين: `user` و`office_owner` و`admin` و`worker`.
+- إدارة المكاتب العقارية والمستخدمين من قبل الإدارة.
+- عقارات: بيع، استثمار، إيجار، تصنيفات رئيسية وفرعية، حالات ملكية، محافظات ومناطق وقرى.
+- سيارات: علامات تجارية، موديلات، فئات الهيكل، قطع السيارة والمواصفات التفصيلية.
+- إنشاء الإعلانات وتعديلها وحذفها مع رفع ما يصل إلى 20 صورة لكل إعلان.
+- دورة موافقة للإعلانات: `pending`، `approved`، `rejected` و`archived`، مع ميزة الإعلان المميز والحجز.
+- فلاتر عامة ومخصصة للعقارات والسيارات، بحث، صور مصغرة وترقيم صفحات.
+- تقييمات المستخدمين والإشراف عليها قبل ظهورها للعامة؛ حساب تلقائي للتقييم ومتوسطه وعدد المراجعات.
+- رف�� وحذف واستبدال صور الإعلانات عبر Supabase Storage.
+- نظام ولاء ونقاط لمحطات الوقود والبقالة:
+  - إنشاء معاملات تعبئة وتوليد QR للعامل.
+  - ادعاء النقاط من قبل الزبون والتحقق منها بأمان.
+  - المكافآت والاستبدال عبر QR وتسجيل المعاملات.
+  - حدود يومية ضد الاستخدام المتكرر والتلاعب.
+  - تقرير أدمن لكشف الأنماط المشبوهة.
+- توثيق تلقائي لكل الـ APIs عبر Swagger على `/api/docs`.
 
-## Project setup
+## التقنيات
 
-```bash
-$ npm install
+- Node.js وTypeScript
+- NestJS 11
+- PostgreSQL
+- Prisma 7 مع `@prisma/adapter-pg`
+- Passport وJWT وbcrypt
+- Supabase Storage وSupabase JS
+- Swagger وclass-validator وclass-transformer
+- Multer لرفع الملفات
+- Axios وWhatsApp/Bayan API
+- Jest وSupertest للاختبارات
+
+## هيكل المشروع
+
+```text
+src/
+├── main.ts                     # تشغيل الخادم وCORS وValidation وSwagger
+├── app.module.ts               # تجميع جميع الوحدات
+├── auth/                       # تسجيل، دخول، JWT، OTP، صلاحيات وأدوار
+├── users/                      # ملفات المستخدمين وإدارة الأدمن
+├── listing/                    # عقارات وسيارات والإعلانات ودورة الموافقة
+├── cars/                       # العلامات والموديلات وفئات السيارات
+├── category/                   # التصنيفات وهرمية التصنيفات
+├── ownership-status/           # حالات الملكية للعقارات
+├── locations/                  # المحافظات والمناطق والقرى
+├── images/                     # رفع واستبدال وحذف صور الإعلانات
+├── reviews/                    # تقييمات المستخدمين ومراجعتها من الأدمن
+├── modules/loyalty/            # نقاط الولاء والـ QR والمكافآت والتحقق
+├── whatsapp/                   # إرسال OTP عبر WhatsApp/Bayan
+├── storage/                    # التكامل مع Supabase Storage
+├── prisma/                     # PrismaService والاتصال بقاعدة البيانات
+└── common/
+    ├── filters/                # معالجة أخطاء NestJS وPrisma والاستثناءات العامة
+    ├── interceptors/           # تسجيل الطلبات
+    └── errors/                 # أكواد الأخطاء الموحدة
+
+prisma/
+├── schema.prisma               # نماذج PostgreSQL والـ enums والعلاقات
+├── migrations/                 # migrations الخاصة بقاعدة البيانات
+├── seed.ts                     # نقطة تشغيل الـ seeding
+└── seed/                       # بيانات التصنيفات والمستخدمين والسيارات والمواقع
+
+test/
+└── app.e2e-spec.ts             # مثال اختبار E2E
 ```
 
-## Compile and run the project
+## المتطلبات
+
+- Node.js 20 أو أحدث يفضل
+- npm
+- قاعدة بيانات PostgreSQL
+- مشروع Supabase Storage جاهز
+- حساب أو مزود API يدعم WhatsApp/Bayan لإرسال رموز التحقق
+- متغيرات البيئة الموضحة أدناه
+
+## إعداد المشروع
+
+### 1. تثبيت الاعتمادات
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
 ```
 
-## Run tests
+### 2. إنشاء ملف البيئة
+
+أنشئ ملف `.env` داخل جذر المشروع:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
+JWT_SECRET="change-this-secret"
+PORT=3000
+NODE_ENV=development
+
+SUPABASE_URL="https://PROJECT.supabase.co"
+SUPABASE_KEY="supabase-key"
+SUPABASE_BUCKET="sarja-images"
+
+WHATSAPP_ENABLED=false
+BAYAN_API_URL=""
+BAYAN_API_KEY=""
+
+REDEEM_MASTER_SECRET="change-this-loyalty-secret"
+```
+
+متغيرات البيئة المستخدمة فعلياً:
+
+| المتغير | الاستخدام |
+|---|---|
+| `DATABASE_URL` | اتصال Prisma وPostgreSQL |
+| `JWT_SECRET` | توقيع JWT والتحقق من الجلسات |
+| `PORT` | منفذ الخادم؛ افتراضياً `3000` |
+| `NODE_ENV` | في وضع `development` يعيد بعض الأكواد التجريبية ضمن الردود |
+| `SUPABASE_URL` | عنوان Supabase Storage |
+| `SUPABASE_KEY` | مفتاح Supabase |
+| `SUPABASE_BUCKET` | اسم bucket صور الإعلانات |
+| `WHATSAPP_ENABLED` | عند القيمة `true` يتم إرسال الرسائل، وغير ذلك يعمل بوضع تطوير |
+| `BAYAN_API_URL` | عنوان API الخاص ببَيَان ماسترز |
+| `BAYAN_API_KEY` | مفتاح API الخاص بالإرسال |
+| `REDEEM_MASTER_SECRET` | مشتق مفاتيح QR الخاصة بنظام الولاء |
+
+لا ترفع ملف `.env` أو مفاتيح Supabase وJWT والـ WhatsApp إلى Git.
+
+### 3. توليد Prisma وإنشاء الجداول
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npx prisma generate
+npx prisma migrate deploy
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+أثناء التطوير يمكن استخد��م:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npx prisma migrate dev
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### 4. تعبئة قاعدة البيانات ببيانات تجريبية
 
-## Resources
+```bash
+npm run seed
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+الـ seed يضيف المستخدمين الأوليين والتصنيفات وحالات الملكية وبيانات السيارات والمواقع حسب ملفات `prisma/seed/`.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+### 5. تشغيل المشروع
 
-## Support
+```bash
+npm run start:dev
+```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+بعد التشغيل:
 
-## Stay in touch
+- الخادم: `http://localhost:3000`
+- Swagger: `http://localhost:3000/api/docs`
+- الصور المحلية/المرفوعة الثابتة: `http://localhost:3000/uploads/`
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+للإنتاج:
 
-## License
+```bash
+npm run build
+npm run start:prod
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+يُشغّل البناء أيضاً `prisma generate` قبل بناء NestJS.
+
+## أوامر npm
+
+| الأمر | المهمة |
+|---|---|
+| `npm run start:dev` | تشغيل الخادم بوضع المراقبة |
+| `npm run start:debug` | تشغيل وضع Debug مع المراقبة |
+| `npm run start` | تشغيل النسخة المبنية من `dist/src/main.js` |
+| `npm run start:prod` | تشغيل النسخة الإنتاجية |
+| `npm run build` | توليد Prisma ثم بناء التطبيق |
+| `npm run format` | تنسيق ملفات `src` و`test` باستخدام Prettier |
+| `npm run lint` | تشغيل ESLint وإصلاح المشكلات الممكنة |
+| `npm test` | تشغيل اختبارات Jest داخل `src` |
+| `npm run test:watch` | تشغيل اختبارات Jest بالمراقبة |
+| `npm run test:cov` | تقرير تغطية الاختبارات |
+| `npm run test:e2e` | تشغيل اختبارات Supertest من مجلد `test` |
+| `npm run seed` | تشغيل Prisma seed |
+
+## سير عمل الإعلانات
+
+1. المستخدم يسجل ويُسجل دخوله ويحصل على JWT.
+2. ينشئ الإعلان ويختار تصنيفاً عقارياً أو سيارة ويضيف التفاصيل والصور.
+3. يبدأ الإعلان بحالة `pending`.
+4. الأدمن يراجع الإعلان ويوافق عليه أو يرفضه أو يميزه أو يحجزه أو يؤرشفه.
+5. يظهر للإعلانات العامة فقط الإعلانات التي حالتها `approved`.
+6. يمكن لصاحب الإعلان تعديل الإعلانات القابلة للتعديل وحذفها ما لم تصبح مؤرشفة.
+
+## قاعدة البيانات
+
+أهم نماذج Prisma هي:
+
+- المستخدمين والمكاتب والعلاقات والأدوار والحالات.
+- التصنيفات الهرمية وحالات الملكية.
+- الإعلانات والصور والتفاصيل العقارية وتفاصيل السيارات وقطع السيارات.
+- المحافظات والمناطق والقرى.
+- التقييمات وحساب متوسط التقييم وعدد التقييمات.
+- OTPات التحقق وإعادة تعيين كلمة المرور.
+- أرصدة النقاط والمعاملات والمكافآت والاستبدالات.
+- محطات العمل والعمال ومعاملات الوقود بتوقيعات HMAC وكودات QR.
+
+## المصادقة والصلاحيات
+
+يعتمد المصادقة على JWT صالح لمدة 7 أيام. يحتوي التوكن على معرف المستخدم ورقم الهاتف والدور ورقم إصدار التوكن. عند تسجيل الخروج أو تعطيل العامل يتم زيادة `tokenVersion` كي لا يبقى التوكن القديم صالحاً.
+
+الحماية الأمنية تشمل:
+
+- التحقق من DTO عبر `ValidationPipe` مع منع الحقول غير المعرفة.
+- Guards للجلسة والأدوار.
+- bcrypt لتجزئة كلمات المرور.
+- OTP خاص بالتسجيل وإعادة تعيين كلمة المرور.
+- تصفية أخطاء HTTP وPrisma والاستثناءات العامة.
+- تحقق HMAC وتواريخ صلاحية للـ QR في نظام الولاء.
+- معاملات وقفل صفوف لمنع ادعاء النقاط أو الاستبدال مرتين.
+
+## CORS وواجهات الدورات
+
+السيرفر يسمح حالياً بطلبات من:
+
+- `http://localhost:5173`
+- `https://sarja.onrender.com`
+
+يمكن تعديل القائمة في `src/main.ts` عند تغيير نطاق الواجهة الأمامية أو الاستضافة.
+
+## الاختبارات
+
+تشغيل الاختبارات الوحدة:
+
+```bash
+npm test
+```
+
+تشغيل اختبارات E2E:
+
+```bash
+npm run test:e2e
+```
+
+اختبار E2E الحالي يشغّل التطبيق ويحتوي مثالاً لمسار الجذر، لكنه قد يحتاج إلى تعديل ليطابق المسارات الفعلية ولم يعد يطابق README السابق الذي كان افتراضياً `Hello World!`.
+
+## ملاحظات تشغيلية مهمة
+
+- `WHATSAPP_ENABLED=false` يعطل الإرسال الحقيقي ويرسل الرسائل إلى السجل فقط.
+- في وضع التطوير يمكن إرجاع رموز OTP ورموز تطوير في الاستجابات، لذلك لا تفعّل هذه المعلومات في بيئة عامة.
+- `REDEEM_MASTER_SECRET` ضروري لصفحات ومفاتيح الولاء�� غيّره عند النشر ولا تستخدم القيمة الافتراضية أو قيمة التطوير.
+- لا يوجد حالياً Dockerfile أو compose file؛ التشغيل يعتمد على قاعدة بيانات وخدمات خارجية متصلة عبر البيئة.
+- يجب إنشاء bucket في Supabase باسم يطابق `SUPABASE_BUCKET` والسماح برفع الملفات وحذفها وفق صلاحيات المفتاح المستخدم.
+- ارفع Prisma migrations بواسطة `prisma migrate deploy` قبل تشغيل النسخة الإنتاجية.
+- راجع `src/main.ts` و`src/app.module.ts` وملف Swagger عند إضافة وحدات أو تغييرات في المسارات.
