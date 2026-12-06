@@ -1,9 +1,27 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CarClass, UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
-import { RolesGuard } from 'src/auth/guards/ roles.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { CarBrandsService } from './car-brands.service';
 import { CreateCarBrandDto } from './create-car-brand.dto';
 import { UpdateCarBrandDto } from './update-car-brand.dto';
@@ -24,17 +42,16 @@ export class CarBrandsController {
           name: 'Toyota',
           createdAt: '2026-10-25T10:00:00.000Z',
           updatedAt: '2026-10-25T10:00:00.000Z',
-        
-        }
-      ]
-    }
+        },
+      ],
+    },
   })
-  findAll() { 
-    return this.service.findAll(); 
+  findAll() {
+    return this.service.findAll();
   }
 
-  @Post() 
-  @UseGuards(JwtAuthGuard, RolesGuard) 
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
   @ApiBody({
     schema: {
@@ -48,22 +65,31 @@ export class CarBrandsController {
     status: 201,
     schema: {
       type: 'object',
-      example: { id: 'uuid-new', name: 'Toyota', createdAt: '2026-10-25T10:00:00.000Z', updatedAt: '2026-10-25T10:00:00.000Z' }
-    }
+      example: {
+        id: 'uuid-new',
+        name: 'Toyota',
+        createdAt: '2026-10-25T10:00:00.000Z',
+        updatedAt: '2026-10-25T10:00:00.000Z',
+      },
+    },
   })
   @ApiResponse({
     status: 409,
     schema: {
       type: 'object',
-      example: { statusCode: 409, message: 'Brand already exists', error: 'Conflict' }
-    }
+      example: {
+        statusCode: 409,
+        message: 'Brand already exists',
+        error: 'Conflict',
+      },
+    },
   })
-  create(@Body() dto: CreateCarBrandDto) { 
-    return this.service.create(dto); 
+  create(@Body() dto: CreateCarBrandDto) {
+    return this.service.create(dto);
   }
 
-  @Patch(':id') 
-  @UseGuards(JwtAuthGuard, RolesGuard) 
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
   @ApiBody({
     schema: {
@@ -77,37 +103,76 @@ export class CarBrandsController {
     status: 200,
     schema: {
       type: 'object',
-      example: { id: 'uuid-brand-1', name: 'Toyota (Updated)', createdAt: '2026-10-25T10:00:00.000Z', updatedAt: '2026-10-25T11:00:00.000Z' }
-    }
+      example: {
+        id: 'uuid-brand-1',
+        name: 'Toyota (Updated)',
+        createdAt: '2026-10-25T10:00:00.000Z',
+        updatedAt: '2026-10-25T11:00:00.000Z',
+      },
+    },
   })
-  @ApiResponse({ 
-    status: 404, 
-    schema: { type: 'object', example: { statusCode: 404, message: 'Brand not found', error: 'Not Found' } } 
+  @ApiResponse({
+    status: 404,
+    schema: {
+      type: 'object',
+      example: {
+        statusCode: 404,
+        message: 'Brand not found',
+        error: 'Not Found',
+      },
+    },
   })
-  @ApiResponse({ 
-    status: 409, 
-    schema: { type: 'object', example: { statusCode: 409, message: 'Brand name already in use', error: 'Conflict' } } 
+  @ApiResponse({
+    status: 409,
+    schema: {
+      type: 'object',
+      example: {
+        statusCode: 409,
+        message: 'Brand name already in use',
+        error: 'Conflict',
+      },
+    },
   })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCarBrandDto) { 
-    return this.service.update(id, dto); 
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCarBrandDto,
+  ) {
+    return this.service.update(id, dto);
   }
 
-  @Delete(':id') 
-  @UseGuards(JwtAuthGuard, RolesGuard) 
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
-  @ApiResponse({ 
+  @ApiResponse({
     status: 200,
-    schema: { type: 'object', example: { message: 'Brand deleted successfully' } } 
+    schema: {
+      type: 'object',
+      example: { message: 'Brand deleted successfully' },
+    },
   })
-  @ApiResponse({ 
-    status: 404, 
-    schema: { type: 'object', example: { statusCode: 404, message: 'Brand not found', error: 'Not Found' } } 
+  @ApiResponse({
+    status: 404,
+    schema: {
+      type: 'object',
+      example: {
+        statusCode: 404,
+        message: 'Brand not found',
+        error: 'Not Found',
+      },
+    },
   })
-  @ApiResponse({ 
-    status: 409, 
-    schema: { type: 'object', example: { statusCode: 409, message: 'Cannot delete, brand is in use', error: 'Conflict' } } 
+  @ApiResponse({
+    status: 409,
+    schema: {
+      type: 'object',
+      example: {
+        statusCode: 409,
+        message: 'Cannot delete, brand is in use',
+        error: 'Conflict',
+      },
+    },
   })
-  remove(@Param('id', ParseUUIDPipe) id: string) { 
-    return this.service.remove(id); 
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.remove(id);
   }
 }

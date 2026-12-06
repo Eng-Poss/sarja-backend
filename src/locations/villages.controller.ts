@@ -1,10 +1,26 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { LocationsService } from './locations.service';
-import { RolesGuard } from 'src/auth/guards/ roles.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { CreateVillageDto, UpdateVillageDto } from './create-location.dto';
 
 @ApiTags('Locations')
@@ -13,16 +29,16 @@ export class VillagesController {
   constructor(private readonly service: LocationsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all villages/neighborhoods for a specific district' })
+  @ApiOperation({
+    summary: 'Get all villages/neighborhoods for a specific district',
+  })
   @ApiParam({ name: 'districtId', type: Number, example: 101 })
   @ApiResponse({
     status: 200,
     schema: {
       type: 'array',
-      example: [
-        { id: 10101, name: 'As-Suwayda', districtId: 101 }
-      ]
-    }
+      example: [{ id: 10101, name: 'As-Suwayda', districtId: 101 }],
+    },
   })
   findAllByDistrict(@Param('districtId', ParseIntPipe) districtId: number) {
     return this.service.findAllVillages(districtId);
@@ -44,7 +60,10 @@ export class VillagesController {
   @ApiParam({ name: 'districtId', type: Number })
   @ApiBody({ type: CreateVillageDto })
   @ApiResponse({ status: 201, description: 'Village created successfully' })
-  create(@Param('districtId', ParseIntPipe) districtId: number, @Body() dto: CreateVillageDto) {
+  create(
+    @Param('districtId', ParseIntPipe) districtId: number,
+    @Body() dto: CreateVillageDto,
+  ) {
     dto.districtId = districtId; // Ensure consistency with the URL parameter
     return this.service.createVillage(dto);
   }

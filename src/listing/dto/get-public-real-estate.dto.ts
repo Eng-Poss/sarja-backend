@@ -61,15 +61,7 @@ export class GetPublicRealEstateDto {
   })
   currency?: Currency;
 
-  @ApiPropertyOptional({ example: 'true' })
-  @IsOptional()
-  @IsBooleanString()
-  isNegotiable?: string;
 
-  @ApiPropertyOptional({ example: 'false' })
-  @IsOptional()
-  @IsBooleanString()
-  priceOnCall?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -101,16 +93,6 @@ export class GetPublicRealEstateDto {
   @Type(() => Number)
   @IsNumber()
   maxArea?: number;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  region?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  village?: string;
 
   @ApiPropertyOptional({ example: 'true' })
   @IsOptional()

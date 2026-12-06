@@ -221,25 +221,83 @@ export class ListingValidationHelper {
     return ownership;
   }
   public async validateCarBrandAndModel(brandId?: string, modelId?: string) {
-    // إذا لم يتم إرسالهما، نتجاوز التحقق (للتوافق مع الطريقة القديمة)
-    if (!brandId || !modelId) return;
-
+    if (brandId) {
+      const brand = await this.prisma.carBrand.findUnique({
+        where: { id: brandId },
+      });
+      if (!brand) {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_CAR_MODEL,
+          message: 'Invalid car brand ID',
+        });
+      }
+    }
+    if (!modelId) return;
     const model = await this.prisma.carModel.findUnique({
       where: { id: modelId },
     });
-
     if (!model) {
       throw new BadRequestException({
-        code: 'INVALID_CAR_MODEL',
+        code: ErrorCode.INVALID_CAR_MODEL,
         message: 'Invalid car model ID',
       });
     }
-
-    if (model.brandId !== brandId) {
+    if (brandId && model.brandId !== brandId) {
       throw new BadRequestException({
-        code: 'BRAND_MODEL_MISMATCH',
+        code: ErrorCode.BRAND_MODEL_MISMATCH,
         message: 'The selected model does not belong to the selected brand',
       });
+    }
+  }
+  public async validateLocation(
+    governorateId?: number,
+    districtId?: number,
+    villageId?: number,
+  ) {
+    if (governorateId !== undefined) {
+      const gov = await this.prisma.governorate.findUnique({
+        where: { id: governorateId },
+      });
+      if (!gov) {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_LOCATION,
+          message: 'Invalid governorateId',
+        });
+      }
+    }
+    if (districtId !== undefined) {
+      const dist = await this.prisma.district.findUnique({
+        where: { id: districtId },
+      });
+      if (!dist) {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_LOCATION,
+          message: 'Invalid districtId',
+        });
+      }
+      if (governorateId !== undefined && dist.governorateId !== governorateId) {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_LOCATION,
+          message: 'District does not belong to the selected governorate',
+        });
+      }
+    }
+    if (villageId !== undefined) {
+      const village = await this.prisma.village.findUnique({
+        where: { id: villageId },
+      });
+      if (!village) {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_LOCATION,
+          message: 'Invalid villageId',
+        });
+      }
+      if (districtId !== undefined && village.districtId !== districtId) {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_LOCATION,
+          message: 'Village does not belong to the selected district',
+        });
+      }
     }
   }
 }

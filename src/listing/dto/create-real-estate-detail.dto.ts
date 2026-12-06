@@ -26,6 +26,7 @@ export class CreateRealEstateDetailDto {
     description: 'Ownership status id',
   })
   @IsNotEmpty()
+  @IsOptional()
   @IsUUID()
   ownershipId: string;
 
@@ -86,12 +87,6 @@ export class CreateRealEstateDetailDto {
   @IsOptional()
   villageId?: number;
 
-  @ApiPropertyOptional({
-    example: 'Salkhad',
-  })
-  @IsOptional() 
-  @IsString()
-  village?: string;
 
   @ApiPropertyOptional({
     example: 'Main Street',

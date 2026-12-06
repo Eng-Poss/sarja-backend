@@ -18,11 +18,13 @@ import {
   ApiOperation,
   ApiResponse,
 } from '@nestjs/swagger';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 
 @ApiTags('Admin Users')
 @ApiBearerAuth('access-token')
 @Controller('admin/users')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.admin)
 @ApiResponse({
   status: 401,

@@ -3,11 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ReviewStatus } from '@prisma/client'; 
+import { Prisma, ReviewStatus } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { ReviewValidationHelper } from './helpers/review-validation.helper';
-import { UpdateReviewDto } from './dto/ update-review.dto';
+import { UpdateReviewDto } from './dto/update-review.dto';
 import { AdminCreateReviewDto } from './dto/admin-create-review.dto';
 
 @Injectable()
@@ -30,7 +30,7 @@ export class ReviewsService {
           userId,
           rating: dto.rating,
           comment: dto.comment,
-          status: ReviewStatus.pending, 
+          status: ReviewStatus.pending,
         },
       });
 
@@ -63,7 +63,7 @@ export class ReviewsService {
     const reviews = await this.prisma.review.findMany({
       where: {
         listingId,
-        status: ReviewStatus.approved, 
+        status: ReviewStatus.approved,
       },
       include: {
         user: {
@@ -96,7 +96,7 @@ export class ReviewsService {
       where: { id },
       data: {
         ...dto,
-        status: ReviewStatus.pending, 
+        status: ReviewStatus.pending,
       },
     });
 
@@ -168,7 +168,7 @@ export class ReviewsService {
     const aggregation = await this.prisma.review.aggregate({
       where: {
         listingId,
-        status: ReviewStatus.approved, 
+        status: ReviewStatus.approved,
       },
       _avg: { rating: true },
       _count: { rating: true },
@@ -186,14 +186,24 @@ export class ReviewsService {
   }
 
   async adminCreateReview(dto: AdminCreateReviewDto) {
-    const listing = await this.prisma.listing.findUnique({ where: { id: dto.listingId } });
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: dto.listingId },
+    });
     if (!listing) {
-      throw new NotFoundException({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' });
+      throw new NotFoundException({
+        code: 'LISTING_NOT_FOUND',
+        message: 'Listing not found',
+      });
     }
 
-    const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: dto.userId },
+    });
     if (!user) {
-      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'User not found',
+      });
     }
 
     try {
@@ -214,7 +224,10 @@ export class ReviewsService {
         data: { review },
       };
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw new BadRequestException({
           code: 'REVIEW_ALREADY_EXISTS',
           message: 'This user has already reviewed this listing',

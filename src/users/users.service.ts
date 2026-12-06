@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -18,9 +19,7 @@ export class UsersService {
     private readonly validationHelper: ListingValidationHelper,
   ) {}
 
-  async findAll() {
-    return this.prisma.user.findMany();
-  }
+
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -58,7 +57,17 @@ export class UsersService {
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     await this.validationHelper.validateUser(userId);
-
+    if (dto.phone) {
+      const existingPhone = await this.prisma.user.findFirst({
+        where: { phone: dto.phone, NOT: { id: userId } },
+      });
+      if (existingPhone) {
+        throw new ConflictException({
+          code: ErrorCode.PHONE_NUMBER_ALREADY_EXISTS,
+          message: 'Phone number already in use',
+        });
+      }
+    }
     const user = await this.prisma.user.update({
       where: {
         id: userId,
@@ -204,11 +213,10 @@ export class UsersService {
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
 
     await this.prisma.user.update({
-      where: {
-        id: userId,
-      },
+      where: { id: userId },
       data: {
         password: hashedPassword,
+        tokenVersion: { increment: 1 },
       },
     });
 

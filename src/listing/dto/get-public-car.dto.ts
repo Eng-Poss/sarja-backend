@@ -68,15 +68,6 @@ export class GetPublicCarDto {
   })
   currency?: Currency;
 
-  @ApiPropertyOptional({ example: 'true' })
-  @IsOptional()
-  @IsBooleanString()
-  isNegotiable?: string;
-
-  @ApiPropertyOptional({ example: 'false' })
-  @IsOptional()
-  @IsBooleanString()
-  priceOnCall?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

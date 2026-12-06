@@ -11,7 +11,7 @@ import {
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/Register.dto';
 import { LoginDto } from './dto/Login.dto';
-import { ApiOperation, ApiResponse, ApiTags, ApiBody } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
@@ -19,7 +19,10 @@ import { UserRole } from '@prisma/client';
 import { Roles } from './decorators/roles.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { DeleteAccountDto } from './dto/delete-account.dto';
-import { RolesGuard } from './guards/ roles.guard';
+import { RolesGuard } from './guards/roles.guard';
+import { SendOtpDto } from './dto/send-otp.dto';
+import { VerifyRegistrationCodeDto } from './dto/verify-registration-code.dto';
+import { CurrentUser } from './decorators/current-user.decorator';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -55,8 +58,8 @@ export class AuthController {
       },
     },
   })
-  async sendRegisterOtp(@Body('phone') phone: string) {
-    return this.authService.sendRegistrationOtp(phone);
+  async sendRegisterOtp(@Body() dto: SendOtpDto) {
+    return this.authService.sendRegistrationOtp(dto.phone);
   }
 
   @Post('verify-registration-code')
@@ -89,8 +92,8 @@ export class AuthController {
       example: { statusCode: 400, message: 'Invalid verification code' },
     },
   })
-  async verifyRegistrationCode(@Body() body: { phone: string; code: string }) {
-    return this.authService.verifyRegistrationCode(body.phone, body.code);
+  async verifyRegistrationCode(@Body() dto: VerifyRegistrationCodeDto) {
+    return this.authService.verifyRegistrationCode(dto.phone, dto.code);
   }
 
   @Post('resend-register-otp')
@@ -120,8 +123,8 @@ export class AuthController {
       },
     },
   })
-  async resendRegisterOtp(@Body('phone') phone: string) {
-    return this.authService.resendRegistrationOtp(phone);
+  async resendRegisterOtp(@Body() dto: SendOtpDto) {
+    return this.authService.resendRegistrationOtp(dto.phone);
   }
 
   @Post('register')
@@ -341,8 +344,8 @@ export class AuthController {
       },
     },
   })
-  async resendResetPasswordOtp(@Body('phone') phone: string) {
-    return this.authService.resendResetPasswordOtp(phone);
+  async resendResetPasswordOtp(@Body() dto: SendOtpDto) {
+    return this.authService.resendResetPasswordOtp(dto.phone);
   }
 
   @Get('admin/dashboard-stats')
@@ -394,5 +397,14 @@ export class AuthController {
   })
   async deleteAccount(@Req() req: any, @Body() dto: DeleteAccountDto) {
     return this.authService.deleteAccount(req.user.sub, dto.password);
+  }
+
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Logout and revoke current JWT tokens' })
+  @ApiResponse({ status: 200, description: 'Logged out successfully' })
+  logout(@CurrentUser('sub') userId: string) {
+    return this.authService.logout(userId);
   }
 }

@@ -13,8 +13,12 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  const corsOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
+    : ['http://localhost:5173', 'https://sarja.onrender.com'];
+
   app.enableCors({
-    origin: ['http://localhost:5173' , 'https://sarja.onrender.com'],
+    origin: corsOrigins,
     credentials: true,
   });
 
@@ -25,17 +29,22 @@ async function bootstrap() {
       transform: true,
     }),
   );
-  app.useGlobalInterceptors(new LoggingInterceptor());
-  app.useGlobalFilters(new AllExceptionsFilter());
 
-  app.useGlobalFilters(new HttpExceptionFilter(), new PrismaExceptionFilter());
+  app.useGlobalInterceptors(new LoggingInterceptor());
+  app.useGlobalFilters(
+    new AllExceptionsFilter(),
+    new PrismaExceptionFilter(),
+    new HttpExceptionFilter(),
+  );
+
   app.useStaticAssets(join(process.cwd(), 'uploads'), {
     prefix: '/uploads/',
   });
+
   const config = new DocumentBuilder()
     .setTitle('Sarja API')
     .setDescription('Real Estate and Cars Marketplace API')
-    .setVersion('3.0')
+    .setVersion('4.0')
     .addBearerAuth(
       {
         type: 'http',
@@ -50,19 +59,12 @@ async function bootstrap() {
     ignoreGlobalPrefix: false,
   });
   SwaggerModule.setup('api/docs', app, document, {
-    customCss: `
-          .models {
-              display: none !important;
-          }
-      `,
+    customCss: `.models { display: none !important; }`,
   });
-  console.log('Starting server...');
+
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
   console.log(`Server running on http://localhost:${port}`);
-  // await app.listen(process.env.PORT ?? 3000);
-
-  console.log(`Server running on ${process.env.PORT}`);
 }
 
 bootstrap();

@@ -1,10 +1,26 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { LocationsService } from './locations.service';
-import { RolesGuard } from 'src/auth/guards/ roles.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { CreateDistrictDto, UpdateDistrictDto } from './create-location.dto';
 
 @ApiTags('Locations')
@@ -19,12 +35,12 @@ export class DistrictsController {
     status: 200,
     schema: {
       type: 'array',
-      example: [
-        { id: 101, name: 'As-Suwayda District', governorateId: 1 }
-      ]
-    }
+      example: [{ id: 101, name: 'As-Suwayda District', governorateId: 1 }],
+    },
   })
-  findAllByGovernorate(@Param('governorateId', ParseIntPipe) governorateId: number) {
+  findAllByGovernorate(
+    @Param('governorateId', ParseIntPipe) governorateId: number,
+  ) {
     return this.service.findAllDistricts(governorateId);
   }
 
@@ -44,7 +60,10 @@ export class DistrictsController {
   @ApiParam({ name: 'governorateId', type: Number })
   @ApiBody({ type: CreateDistrictDto })
   @ApiResponse({ status: 201, description: 'District created successfully' })
-  create(@Param('governorateId', ParseIntPipe) governorateId: number, @Body() dto: CreateDistrictDto) {
+  create(
+    @Param('governorateId', ParseIntPipe) governorateId: number,
+    @Body() dto: CreateDistrictDto,
+  ) {
     dto.governorateId = governorateId; // Ensure consistency with the URL parameter
     return this.service.createDistrict(dto);
   }
@@ -57,7 +76,10 @@ export class DistrictsController {
   @ApiBody({ type: UpdateDistrictDto })
   @ApiResponse({ status: 200, description: 'District updated successfully' })
   @ApiResponse({ status: 404, description: 'District not found' })
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateDistrictDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateDistrictDto,
+  ) {
     return this.service.updateDistrict(id, dto);
   }
 

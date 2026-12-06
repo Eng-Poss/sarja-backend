@@ -1,10 +1,30 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
-import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';import { LocationsService } from './locations.service';
-import { RolesGuard } from 'src/auth/guards/ roles.guard';
-import { CreateGovernorateDto, UpdateGovernorateDto } from './create-location.dto';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { LocationsService } from './locations.service';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import {
+  CreateGovernorateDto,
+  UpdateGovernorateDto,
+} from './create-location.dto';
 
 @ApiTags('Locations')
 @Controller('locations/governorates')
@@ -19,9 +39,9 @@ export class GovernoratesController {
       type: 'array',
       example: [
         { id: 1, name: 'As-Suwayda' },
-        { id: 2, name: 'Damascus' }
-      ]
-    }
+        { id: 2, name: 'Damascus' },
+      ],
+    },
   })
   findAll() {
     return this.service.findAllGovernorates();
@@ -54,7 +74,10 @@ export class GovernoratesController {
   @ApiBody({ type: UpdateGovernorateDto })
   @ApiResponse({ status: 200, description: 'Governorate updated successfully' })
   @ApiResponse({ status: 404, description: 'Governorate not found' })
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGovernorateDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateGovernorateDto,
+  ) {
     return this.service.updateGovernorate(id, dto);
   }
 

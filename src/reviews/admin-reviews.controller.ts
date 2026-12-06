@@ -17,11 +17,14 @@ import { UserRole, ReviewStatus } from '@prisma/client';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { ReviewsService } from './reviews.service';
 import { AdminCreateReviewDto } from './dto/admin-create-review.dto';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { ErrorCode } from 'src/common/errors/error-codes.enum';
 
 @ApiTags('Admin Reviews')
 @ApiBearerAuth('access-token')
 @Controller('admin/reviews')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.admin)
 export class AdminReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
@@ -41,9 +44,10 @@ export class AdminReviewsController {
     @Body('status') status: ReviewStatus,
   ) {
     if (status !== ReviewStatus.approved && status !== ReviewStatus.rejected) {
-      throw new BadRequestException(
-        'Invalid status. Use "approved" or "rejected"',
-      );
+      throw new  BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid status. Use "approved" or "rejected"',
+      });
     }
     return this.reviewsService.moderateReview(id, status);
   }

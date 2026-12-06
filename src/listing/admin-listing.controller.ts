@@ -35,11 +35,13 @@ import {
 } from '@nestjs/swagger';
 import { GetAdminCarListingsDto } from './dto/get-admin-car.dto';
 import { GetAdminRealEstateListingsDto } from './dto/get-admin-real-estate.dto';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 
 @ApiTags('Admin - Listings')
 @ApiBearerAuth('access-token')
 @Controller('admin/listings')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.admin)
 export class AdminListingController {
   private readonly logger = new Logger(AdminListingController.name);

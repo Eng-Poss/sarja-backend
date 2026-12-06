@@ -259,7 +259,12 @@ export class AuthService {
       data: process.env.NODE_ENV === 'development' ? { devCode: '123456' } : {},
     };
 
-    if (!user) return mockResponse;
+    if (!user) {
+      return {
+        message: 'If the phone exists, a verification code has been sent',
+        data: {},
+      };
+    }
 
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
     const recentOtp = await this.prisma.passwordResetOtp.findFirst({
@@ -385,7 +390,10 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { phone: dto.phone },
-        data: { password: hashedPassword },
+        data: {
+          password: hashedPassword,
+          tokenVersion: { increment: 1 },
+        },
       }),
       this.prisma.passwordResetOtp.deleteMany({ where: { phone: dto.phone } }),
     ]);
@@ -419,29 +427,91 @@ export class AuthService {
 
     return state;
   }
-
   async deleteAccount(userId: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new UnauthorizedException('User not found'); 
-
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        _count: {
+          select: {
+            workerFuelTxs: true,
+            verifierRedemptions: true,
+          },
+        },
+      },
+    });
+    if (!user) {
+      throw new UnauthorizedException({
+        code: ErrorCode.USER_NOT_FOUND,
+        message: 'User not found',
+      });
+    }
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
       throw new BadRequestException({
-        code: 'INVALID_PASSWORD',
+        code: ErrorCode.INVALID_PASSWORD,
         message: 'Incorrect password',
       });
     }
-
-    await this.prisma.$transaction([
-      this.prisma.passwordResetOtp.deleteMany({ where: { phone: user.phone } }),
-      this.prisma.review.deleteMany({ where: { userId } }),
-      this.prisma.listing.deleteMany({ where: { userId } }),
-      this.prisma.office.deleteMany({ where: { userId } }),
-      this.prisma.user.delete({ where: { id: userId } }),
-    ]);
-
-    this.logger.log(`Account deleted permanently | User ID: ${userId}`); 
-
-    return { message: 'Account permanently deleted' }; 
+    if (user._count.workerFuelTxs > 0 || user._count.verifierRedemptions > 0) {
+      throw new BadRequestException({
+        code: ErrorCode.INSUFFICIENT_PERMISSIONS,
+        message: 'Worker account with transaction history cannot be permanently deleted',
+      });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const userListings = await tx.listing.findMany({
+        where: { userId },
+        select: { id: true },
+      });
+      const listingIds = userListings.map((l) => l.id);
+      if (listingIds.length > 0) {
+        const carDetails = await tx.carDetail.findMany({
+          where: { listingId: { in: listingIds } },
+          select: { id: true },
+        });
+        const carDetailIds = carDetails.map((c) => c.id);
+        if (carDetailIds.length > 0) {
+          await tx.carPart.deleteMany({
+            where: { carDetailId: { in: carDetailIds } },
+          });
+          await tx.carDetail.deleteMany({
+            where: { id: { in: carDetailIds } },
+          });
+        }
+        await tx.realEstateDetail.deleteMany({
+          where: { listingId: { in: listingIds } },
+        });
+        await tx.listingImage.deleteMany({
+          where: { listingId: { in: listingIds } },
+        });
+        await tx.review.deleteMany({
+          where: { listingId: { in: listingIds } },
+        });
+        await tx.listing.deleteMany({ where: { id: { in: listingIds } } });
+      }
+      const pointsBalance = await tx.pointsBalance.findUnique({
+        where: { userId },
+        select: { id: true },
+      });
+      if (pointsBalance) {
+        await tx.rewardRedemption.deleteMany({
+          where: { balanceId: pointsBalance.id },
+        });
+        await tx.pointTransaction.deleteMany({
+          where: { balanceId: pointsBalance.id },
+        });
+        await tx.pointsBalance.delete({ where: { id: pointsBalance.id } });
+      }
+      await tx.fuelTransaction.updateMany({
+        where: { customerId: userId },
+        data: { customerId: null },
+      });
+      await tx.passwordResetOtp.deleteMany({ where: { phone: user.phone } });
+      await tx.review.deleteMany({ where: { userId } });
+      await tx.office.deleteMany({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+    this.logger.log(`Account deleted permanently | User ID: ${userId}`);
+    return { message: 'Account permanently deleted' };
   }
 }
