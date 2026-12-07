@@ -7,12 +7,14 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -22,6 +24,7 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { LocationsService } from './locations.service';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { CreateDistrictDto, UpdateDistrictDto } from './create-location.dto';
+import { GetLocationsQueryDto } from './get-locations-query.dto';
 
 @ApiTags('Locations')
 @Controller('locations/governorates/:governorateId/districts')
@@ -29,19 +32,31 @@ export class DistrictsController {
   constructor(private readonly service: LocationsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all districts for a specific governorate' })
+  @ApiOperation({
+    summary: 'Get paginated districts for a specific governorate',
+  })
   @ApiParam({ name: 'governorateId', type: Number, example: 1 })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 20 })
+  @ApiQuery({ name: 'all', required: false, type: String, example: 'false' })
+  @ApiQuery({ name: 'search', required: false, type: String })
   @ApiResponse({
     status: 200,
     schema: {
-      type: 'array',
-      example: [{ id: 101, name: 'As-Suwayda District', governorateId: 1 }],
+      type: 'object',
+      example: {
+        data: {
+          districts: [{ id: 101, name: 'منطقة السويداء', governorateId: 1 }],
+          pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        },
+      },
     },
   })
   findAllByGovernorate(
     @Param('governorateId', ParseIntPipe) governorateId: number,
+    @Query() query: GetLocationsQueryDto,
   ) {
-    return this.service.findAllDistricts(governorateId);
+    return this.service.findAllDistricts(governorateId, query);
   }
 
   @Get(':id')

@@ -11,6 +11,7 @@ import {
 import { Type, Transform } from 'class-transformer';
 import { Currency, ListingType } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { normalizeCurrencyInput } from './currency.transform';
 
 export class GetPublicRealEstateDto {
   @ApiPropertyOptional({ example: 1, default: 1 })
@@ -50,15 +51,8 @@ export class GetPublicRealEstateDto {
     description: 'Filter by Currency (Dollar or lira)',
   })
   @IsOptional()
-  @Transform(({ value, obj }) => {
-    const val = value ?? obj?.Currency;
-    if (typeof val === 'string') {
-      const lower = val.trim().toLowerCase();
-      if (lower === 'dollar' || lower === 'usd') return Currency.Dollar;
-      if (lower === 'lira' || lower === 'syp') return Currency.lira;
-    }
-    return val;
-  })
+  @Transform(({ value, obj }) => normalizeCurrencyInput(value, obj?.Currency))
+  @IsEnum(Currency, { message: 'Currency must be either Dollar or lira' })
   currency?: Currency;
 
 
@@ -73,6 +67,7 @@ export class GetPublicRealEstateDto {
   @IsUUID()
   categoryId?: string;
 
+  @ApiPropertyOptional({ description: 'Real estate sub-category UUID' })
   @IsOptional()
   @IsUUID()
   subCategoryId?: string;
@@ -106,5 +101,39 @@ export class GetPublicRealEstateDto {
   @IsInt()
   @Min(1)
   rooms?: number;
-  
+
+  @ApiPropertyOptional({ example: 2, description: 'Floor number (for apartments/offices/shops)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  floorNumber?: number;
+
+  @ApiPropertyOptional({ example: 2, description: 'Total building floors (for houses/villas)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  totalFloors?: number;
+
+  @ApiPropertyOptional({ example: 1, description: 'Governorate ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  governorateId?: number;
+
+  @ApiPropertyOptional({ example: 101, description: 'District ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  districtId?: number;
+
+  @ApiPropertyOptional({ example: 10101, description: 'Village ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  villageId?: number;
 }

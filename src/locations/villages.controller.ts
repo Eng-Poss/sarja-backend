@@ -7,12 +7,14 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -22,6 +24,7 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { LocationsService } from './locations.service';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { CreateVillageDto, UpdateVillageDto } from './create-location.dto';
+import { GetLocationsQueryDto } from './get-locations-query.dto';
 
 @ApiTags('Locations')
 @Controller('locations/districts/:districtId/villages')
@@ -30,18 +33,31 @@ export class VillagesController {
 
   @Get()
   @ApiOperation({
-    summary: 'Get all villages/neighborhoods for a specific district',
+    summary:
+      'Get paginated villages/neighborhoods for a specific district',
   })
   @ApiParam({ name: 'districtId', type: Number, example: 101 })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 20 })
+  @ApiQuery({ name: 'all', required: false, type: String, example: 'false' })
+  @ApiQuery({ name: 'search', required: false, type: String })
   @ApiResponse({
     status: 200,
     schema: {
-      type: 'array',
-      example: [{ id: 10101, name: 'As-Suwayda', districtId: 101 }],
+      type: 'object',
+      example: {
+        data: {
+          villages: [{ id: 10101, name: 'السويداء', districtId: 101 }],
+          pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        },
+      },
     },
   })
-  findAllByDistrict(@Param('districtId', ParseIntPipe) districtId: number) {
-    return this.service.findAllVillages(districtId);
+  findAllByDistrict(
+    @Param('districtId', ParseIntPipe) districtId: number,
+    @Query() query: GetLocationsQueryDto,
+  ) {
+    return this.service.findAllVillages(districtId, query);
   }
 
   @Get(':id')

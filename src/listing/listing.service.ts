@@ -343,41 +343,51 @@ export class ListingService {
       };
     }
 
+    const locationFilter = {
+      ...(dto.governorateId !== undefined && { governorateId: Number(dto.governorateId) }),
+      ...(dto.districtId !== undefined && { districtId: Number(dto.districtId) }),
+      ...(dto.villageId !== undefined && { villageId: Number(dto.villageId) }),
+    };
+    const hasLocationFilter = Object.keys(locationFilter).length > 0;
+
     // =====================================================
     // 3. فلاتر العقارات (حسب الوثيقة 9.2)
     // =====================================================
-    if (
+    const hasRealEstateSpecificFilter = Boolean(
       dto.ownershipId ||
-      dto.minArea ||
-      dto.maxArea ||
-      dto.region ||
-      dto.village ||
-      dto.rooms ||
-      dto.floors || // ✅ إضافة عدد الطوابق (مذكور في الوثيقة)
-      dto.subCategoryId
+        dto.minArea !== undefined ||
+        dto.maxArea !== undefined ||
+        dto.rooms !== undefined ||
+        dto.floorNumber !== undefined ||
+        dto.totalFloors !== undefined ||
+        dto.subCategoryId,
+    );
+
+    if (
+      hasRealEstateSpecificFilter ||
+      (dto.categoryType === 'real_estate' && hasLocationFilter)
     ) {
       where.realEstateDetail = {
         ...(dto.subCategoryId && { subCategoryId: dto.subCategoryId }),
         ...(dto.ownershipId && { ownershipId: dto.ownershipId }),
-        ...(dto.region && { region: { contains: dto.region, mode: 'insensitive' } }),
-        ...(dto.village && { village: { contains: dto.village, mode: 'insensitive' } }),
-        ...(dto.rooms && { rooms: dto.rooms }),
-        ...(dto.floors && { floors: dto.floors }), // ✅ فلتر الطوابق
-        
-        // ✅ الإصلاح الجذري للمساحة: البحث في مساحة السكن OR مساحة الأرض
-        // هذا يضمن أن الأراضي الزراعية والتجارية تظهر عند البحث بالمساحة
-        ...((dto.minArea || dto.maxArea) && {
+        ...(dto.rooms !== undefined && { rooms: Number(dto.rooms) }),
+        ...(dto.floorNumber !== undefined && { floorNumber: Number(dto.floorNumber) }),
+        ...(dto.totalFloors !== undefined && { totalFloors: Number(dto.totalFloors) }),
+        ...locationFilter,
+
+        // البحث في مساحة السكن OR مساحة الأرض
+        ...((dto.minArea !== undefined || dto.maxArea !== undefined) && {
           OR: [
             {
               areaResidential: {
-                ...(dto.minArea && { gte: Number(dto.minArea) }),
-                ...(dto.maxArea && { lte: Number(dto.maxArea) }),
+                ...(dto.minArea !== undefined && { gte: Number(dto.minArea) }),
+                ...(dto.maxArea !== undefined && { lte: Number(dto.maxArea) }),
               },
             },
             {
               areaLand: {
-                ...(dto.minArea && { gte: Number(dto.minArea) }),
-                ...(dto.maxArea && { lte: Number(dto.maxArea) }),
+                ...(dto.minArea !== undefined && { gte: Number(dto.minArea) }),
+                ...(dto.maxArea !== undefined && { lte: Number(dto.maxArea) }),
               },
             },
           ],
@@ -388,32 +398,62 @@ export class ListingService {
     // =====================================================
     // 4. فلاتر السيارات (حسب الوثيقة 9.3)
     // =====================================================
-    if (
+    const hasCarSpecificFilter = Boolean(
       dto.company ||
-      dto.model ||
-      dto.brandId || dto.modelId ||
-      dto.minYear ||
-      dto.maxYear ||
-      dto.transmission ||
-      dto.carClass ||
-      dto.mechanicalCondition ||
-      dto.registrationType ||
-      dto.fuelType
+        dto.model ||
+        dto.brandId ||
+        dto.modelId ||
+        dto.bodyType ||
+        dto.minYear !== undefined ||
+        dto.maxYear !== undefined ||
+        dto.transmission ||
+        dto.carClass ||
+        dto.mechanicalCondition ||
+        dto.registrationType ||
+        dto.fuelType,
+    );
+
+    if (
+      hasCarSpecificFilter ||
+      (dto.categoryType === 'car' && hasLocationFilter)
     ) {
       where.carDetail = {
         ...(dto.brandId && { brandId: dto.brandId }),
         ...(dto.modelId && { modelId: dto.modelId }),
         ...(dto.company && !dto.brandId && { company: { contains: dto.company, mode: 'insensitive' } }),
         ...(dto.model && !dto.modelId && { model: { contains: dto.model, mode: 'insensitive' } }),
-        ...(dto.minYear && { year: { gte: Number(dto.minYear) } }),
-        ...(dto.maxYear && { year: { lte: Number(dto.maxYear) } }),
+        ...((dto.minYear !== undefined || dto.maxYear !== undefined) && {
+          year: {
+            ...(dto.minYear !== undefined && { gte: Number(dto.minYear) }),
+            ...(dto.maxYear !== undefined && { lte: Number(dto.maxYear) }),
+          },
+        }),
         ...(dto.transmission && { transmission: dto.transmission }),
-        ...(dto.bodyType && { bodyType: dto.bodyType }),  
+        ...(dto.bodyType && { bodyType: dto.bodyType }),
         ...(dto.carClass && !dto.bodyType && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
         ...(dto.mechanicalCondition && { mechanicalCondition: dto.mechanicalCondition }),
         ...(dto.registrationType && { registrationType: dto.registrationType }),
-        ...(dto.fuelType && { fuelType: dto.fuelType }), // ✅ ميزة إضافية ممتازة
+        ...(dto.fuelType && { fuelType: dto.fuelType }),
+        ...locationFilter,
       };
+    }
+
+    // Apply shared location filter on GET /listings when categoryType is omitted
+    if (
+      hasLocationFilter &&
+      !dto.categoryType &&
+      !hasRealEstateSpecificFilter &&
+      !hasCarSpecificFilter
+    ) {
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        {
+          OR: [
+            { realEstateDetail: locationFilter },
+            { carDetail: locationFilter },
+          ],
+        },
+      ];
     }
 
     // =====================================================

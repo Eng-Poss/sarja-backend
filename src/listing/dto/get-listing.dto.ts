@@ -5,8 +5,12 @@ import {
   RegistrationType,
   Transmission,
   MechanicalCondition,
+  FuelType,
+  CarClass,
+  CategoryType,
 } from '@prisma/client';
 import { Type, Transform } from 'class-transformer';
+import { normalizeCurrencyInput } from './currency.transform';
 import {
   IsOptional,
   IsInt,
@@ -81,15 +85,8 @@ export class GetListingsDto {
     description: 'Filter by Currency (Dollar or lira)',
   })
   @IsOptional()
-  @Transform(({ value, obj }) => {
-    const val = value ?? obj?.Currency;
-    if (typeof val === 'string') {
-      const lower = val.trim().toLowerCase();
-      if (lower === 'dollar' || lower === 'usd') return Currency.Dollar;
-      if (lower === 'lira' || lower === 'syp') return Currency.lira;
-    }
-    return val;
-  })
+  @Transform(({ value, obj }) => normalizeCurrencyInput(value, obj?.Currency))
+  @IsEnum(Currency, { message: 'Currency must be either Dollar or lira' })
   currency?: Currency;
 
   @ApiPropertyOptional({
@@ -130,6 +127,14 @@ export class GetListingsDto {
 
   @ApiPropertyOptional({
     example: '7d2e7c10-2f1d-4f4a-8c91-1f6b2f2e8c21',
+    description: 'Real estate sub-category ID',
+  })
+  @IsOptional()
+  @IsUUID()
+  subCategoryId?: string;
+
+  @ApiPropertyOptional({
+    example: '7d2e7c10-2f1d-4f4a-8c91-1f6b2f2e8c21',
     description: 'Ownership status ID',
   })
   @IsOptional()
@@ -154,25 +159,75 @@ export class GetListingsDto {
   @IsNumber()
   maxArea?: number;
 
-  @ApiPropertyOptional({
-    example: 'Swaida',
-    description: 'Region filter',
-  })
+  @ApiPropertyOptional({ example: 3, description: 'Number of rooms' })
   @IsOptional()
-  @IsString()
-  region?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  rooms?: number;
 
-  @ApiPropertyOptional({
-    example: 'Shahba',
-    description: 'Village or neighborhood filter',
-  })
+  @ApiPropertyOptional({ example: 2, description: 'Floor number' })
   @IsOptional()
-  @IsString()
-  village?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  floorNumber?: number;
+
+  @ApiPropertyOptional({ example: 2, description: 'Total building floors' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  totalFloors?: number;
+
+  // ==========================
+  // Location Filters (Shared)
+  // ==========================
+
+  @ApiPropertyOptional({ example: 1, description: 'Governorate ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  governorateId?: number;
+
+  @ApiPropertyOptional({ example: 101, description: 'District ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  districtId?: number;
+
+  @ApiPropertyOptional({ example: 10101, description: 'Village ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  villageId?: number;
 
   // ==========================
   // Cars Filters
   // ==========================
+
+  @ApiPropertyOptional({ description: 'Car brand UUID' })
+  @IsOptional()
+  @IsUUID()
+  brandId?: string;
+
+  @ApiPropertyOptional({ description: 'Car model UUID' })
+  @IsOptional()
+  @IsUUID()
+  modelId?: string;
+
+  @ApiPropertyOptional({ enum: CarClass, description: 'Car body type' })
+  @IsOptional()
+  @IsEnum(CarClass)
+  bodyType?: CarClass;
+
+  @ApiPropertyOptional({ enum: FuelType, description: 'Car fuel type' })
+  @IsOptional()
+  @IsEnum(FuelType)
+  fuelType?: FuelType;
 
   @ApiPropertyOptional({
     example: 'Toyota',
@@ -240,7 +295,8 @@ export class GetListingsDto {
   @IsEnum(RegistrationType)
   registrationType?: RegistrationType;
 
+  @ApiPropertyOptional({ enum: CategoryType })
   @IsOptional()
-  @IsString()
-  categoryType?: string;
+  @IsEnum(CategoryType)
+  categoryType?: CategoryType;
 }

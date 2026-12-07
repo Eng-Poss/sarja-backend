@@ -16,8 +16,10 @@ import {
   MechanicalCondition,
   RegistrationType,
   FuelType,
+  CarClass,
 } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { normalizeCurrencyInput } from './currency.transform';
 
 export class GetPublicCarDto {
   @ApiPropertyOptional({ example: 1, default: 1 })
@@ -57,15 +59,8 @@ export class GetPublicCarDto {
     description: 'Filter by Currency (Dollar or lira)',
   })
   @IsOptional()
-  @Transform(({ value, obj }) => {
-    const val = value ?? obj?.Currency;
-    if (typeof val === 'string') {
-      const lower = val.trim().toLowerCase();
-      if (lower === 'dollar' || lower === 'usd') return Currency.Dollar;
-      if (lower === 'lira' || lower === 'syp') return Currency.lira;
-    }
-    return val;
-  })
+  @Transform(({ value, obj }) => normalizeCurrencyInput(value, obj?.Currency))
+  @IsEnum(Currency, { message: 'Currency must be either Dollar or lira' })
   currency?: Currency;
 
 
@@ -78,6 +73,21 @@ export class GetPublicCarDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Car brand UUID' })
+  @IsOptional()
+  @IsUUID()
+  brandId?: string;
+
+  @ApiPropertyOptional({ description: 'Car model UUID' })
+  @IsOptional()
+  @IsUUID()
+  modelId?: string;
+
+  @ApiPropertyOptional({ enum: CarClass, description: 'Car body type' })
+  @IsOptional()
+  @IsEnum(CarClass)
+  bodyType?: CarClass;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -134,4 +144,25 @@ export class GetPublicCarDto {
   @IsEnum(FuelType)
   @IsOptional()
   fuelType?: FuelType;
+
+  @ApiPropertyOptional({ example: 1, description: 'Governorate ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  governorateId?: number;
+
+  @ApiPropertyOptional({ example: 101, description: 'District ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  districtId?: number;
+
+  @ApiPropertyOptional({ example: 10101, description: 'Village ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  villageId?: number;
 }

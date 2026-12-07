@@ -7,12 +7,14 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -25,6 +27,7 @@ import {
   CreateGovernorateDto,
   UpdateGovernorateDto,
 } from './create-location.dto';
+import { GetGovernoratesQueryDto } from './get-locations-query.dto';
 
 @ApiTags('Locations')
 @Controller('locations/governorates')
@@ -33,18 +36,20 @@ export class GovernoratesController {
 
   @Get()
   @ApiOperation({ summary: 'Get all governorates' })
+  @ApiQuery({ name: 'includeDistricts', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
   @ApiResponse({
     status: 200,
     schema: {
       type: 'array',
       example: [
-        { id: 1, name: 'As-Suwayda' },
-        { id: 2, name: 'Damascus' },
+        { id: 1, name: 'السويداء' },
+        { id: 2, name: 'دمشق' },
       ],
     },
   })
-  findAll() {
-    return this.service.findAllGovernorates();
+  findAll(@Query() query: GetGovernoratesQueryDto) {
+    return this.service.findAllGovernorates(query);
   }
 
   @Get(':id')
