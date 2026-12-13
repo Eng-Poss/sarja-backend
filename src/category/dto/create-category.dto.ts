@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CategoryLevel, CategoryType } from '@prisma/client';
+import { CategoryType } from '@prisma/client';
 import {
   IsEnum,
   IsNotEmpty,

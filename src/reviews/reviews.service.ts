@@ -1,14 +1,16 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, ReviewStatus } from '@prisma/client';
+import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateReviewDto } from './dto/create-review.dto';
-import { ReviewValidationHelper } from './helpers/review-validation.helper';
-import { UpdateReviewDto } from './dto/update-review.dto';
 import { AdminCreateReviewDto } from './dto/admin-create-review.dto';
+import { CreateReviewDto } from './dto/create-review.dto';
+import { UpdateReviewDto } from './dto/update-review.dto';
+import { ReviewValidationHelper } from './helpers/review-validation.helper';
 
 @Injectable()
 export class ReviewsService {
@@ -17,11 +19,15 @@ export class ReviewsService {
     private readonly validationHelper: ReviewValidationHelper,
   ) {}
 
-  // =====================================================
-  // 1. إنشاء تقييم (يتم حفظه كمعلق تلقائياً)
-  // =====================================================
   async createReview(listingId: string, userId: string, dto: CreateReviewDto) {
-    await this.validationHelper.validateListing(listingId);
+    const listing = await this.validationHelper.validateListing(listingId);
+
+    if (listing.userId === userId) {
+      throw new ForbiddenException({
+        code: ErrorCode.INSUFFICIENT_PERMISSIONS,
+        message: 'You cannot review your own listing',
+      });
+    }
 
     try {
       const review = await this.prisma.review.create({
@@ -34,8 +40,6 @@ export class ReviewsService {
         },
       });
 
-      // ملاحظة: لا نقوم بتحديث تقييم الإعلان هنا، بل عند موافقة الأدمن فقط
-
       return {
         message: 'Review submitted successfully and pending admin approval',
         data: { review },
@@ -46,7 +50,7 @@ export class ReviewsService {
         error.code === 'P2002'
       ) {
         throw new BadRequestException({
-          code: 'REVIEW_ALREADY_EXISTS',
+          code: ErrorCode.REVIEW_ALREADY_EXISTS,
           message: 'You already reviewed this listing',
         });
       }
@@ -54,9 +58,6 @@ export class ReviewsService {
     }
   }
 
-  // =====================================================
-  // 2. جلب التقييمات (للزوار الموافق عليها فقط)
-  // =====================================================
   async getListingReviews(listingId: string) {
     await this.validationHelper.validateListing(listingId);
 
@@ -75,9 +76,7 @@ export class ReviewsService {
           },
         },
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { createdAt: 'desc' },
     });
 
     return {
@@ -86,18 +85,20 @@ export class ReviewsService {
     };
   }
 
-  // =====================================================
-  // 3. تحديث التقييم (يظل معلقاً إذا تم تعديله)
-  // =====================================================
   async updateReview(id: string, userId: string, dto: UpdateReviewDto) {
     const review = await this.validationHelper.validateReviewOwner(id, userId);
 
-    const updatedReview = await this.prisma.review.update({
-      where: { id },
-      data: {
-        ...dto,
-        status: ReviewStatus.pending,
-      },
+    const updatedReview = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.review.update({
+        where: { id },
+        data: {
+          ...(dto.rating !== undefined && { rating: dto.rating }),
+          ...(dto.comment !== undefined && { comment: dto.comment }),
+          status: ReviewStatus.pending,
+        },
+      });
+      await this.updateListingRating(review.listingId, tx);
+      return updated;
     });
 
     return {
@@ -106,23 +107,17 @@ export class ReviewsService {
     };
   }
 
-  // =====================================================
-  // 4. حذف التقييم
-  // =====================================================
   async deleteReview(id: string, userId: string) {
     const review = await this.validationHelper.validateReviewOwner(id, userId);
 
-    await this.prisma.review.delete({ where: { id } });
-    await this.updateListingRating(review.listingId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.review.delete({ where: { id } });
+      await this.updateListingRating(review.listingId, tx);
+    });
 
     return { message: 'Review deleted successfully' };
   }
 
-  // =====================================================
-  // 5. دوال خاصة بالأدمن (Admin Actions)
-  // =====================================================
-
-  // جلب جميع التقييمات المعلقة للأدمن
   async getPendingReviews() {
     const reviews = await this.prisma.review.findMany({
       where: { status: ReviewStatus.pending },
@@ -135,25 +130,25 @@ export class ReviewsService {
     return { message: 'Pending reviews retrieved', data: { reviews } };
   }
 
-  // موافقة أو رفض تقييم (الأهم!)
   async moderateReview(reviewId: string, status: ReviewStatus) {
     const review = await this.prisma.review.findUnique({
       where: { id: reviewId },
     });
     if (!review) {
       throw new NotFoundException({
-        code: 'REVIEW_NOT_FOUND',
+        code: ErrorCode.REVIEW_NOT_FOUND,
         message: 'Review not found',
       });
     }
 
-    const updatedReview = await this.prisma.review.update({
-      where: { id: reviewId },
-      data: { status },
+    const updatedReview = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.review.update({
+        where: { id: reviewId },
+        data: { status },
+      });
+      await this.updateListingRating(review.listingId, tx);
+      return updated;
     });
-
-    //  تحديث متوسط تقييم الإعلان بناءً على التقييمات الموافق عليها فقط
-    await this.updateListingRating(review.listingId);
 
     return {
       message: `Review ${status} successfully`,
@@ -161,11 +156,11 @@ export class ReviewsService {
     };
   }
 
-  // =====================================================
-  // 6. حساب متوسط التقييم (يحتسب الموافق عليها فقط)
-  // =====================================================
-  private async updateListingRating(listingId: string) {
-    const aggregation = await this.prisma.review.aggregate({
+  private async updateListingRating(
+    listingId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const aggregation = await db.review.aggregate({
       where: {
         listingId,
         status: ReviewStatus.approved,
@@ -174,7 +169,7 @@ export class ReviewsService {
       _count: { rating: true },
     });
 
-    await this.prisma.listing.update({
+    await db.listing.update({
       where: { id: listingId },
       data: {
         rating: aggregation._avg.rating
@@ -191,7 +186,7 @@ export class ReviewsService {
     });
     if (!listing) {
       throw new NotFoundException({
-        code: 'LISTING_NOT_FOUND',
+        code: ErrorCode.LISTING_NOT_FOUND,
         message: 'Listing not found',
       });
     }
@@ -201,23 +196,25 @@ export class ReviewsService {
     });
     if (!user) {
       throw new NotFoundException({
-        code: 'USER_NOT_FOUND',
+        code: ErrorCode.USER_NOT_FOUND,
         message: 'User not found',
       });
     }
 
     try {
-      const review = await this.prisma.review.create({
-        data: {
-          listingId: dto.listingId,
-          userId: dto.userId,
-          rating: dto.rating,
-          comment: dto.comment,
-          status: ReviewStatus.approved,
-        },
+      const review = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.review.create({
+          data: {
+            listingId: dto.listingId,
+            userId: dto.userId,
+            rating: dto.rating,
+            comment: dto.comment,
+            status: ReviewStatus.approved,
+          },
+        });
+        await this.updateListingRating(dto.listingId, tx);
+        return created;
       });
-
-      await this.updateListingRating(dto.listingId);
 
       return {
         message: 'Review added successfully by admin',
@@ -229,7 +226,7 @@ export class ReviewsService {
         error.code === 'P2002'
       ) {
         throw new BadRequestException({
-          code: 'REVIEW_ALREADY_EXISTS',
+          code: ErrorCode.REVIEW_ALREADY_EXISTS,
           message: 'This user has already reviewed this listing',
         });
       }

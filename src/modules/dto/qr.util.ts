@@ -9,17 +9,25 @@ export type Fuel = 'gasoline' | 'diesel';
 // v1|qrId|workerUserId|fuelType|liters|generatedAt|signature
 export function parseFuelQr(raw: string) {
   const p = raw.split('|');
-  if (p.length !== 7 || p[0] !== 'v1') throw new BadRequestException('Bad QR format');
+  if (p.length !== 7 || p[0] !== 'v1')
+    throw new BadRequestException('Bad QR format');
   const [, qrId, workerId, fuelType, liters, generatedAt, signature] = p;
   if (
-    !UUID.test(qrId) || !UUID.test(workerId) ||
+    !UUID.test(qrId) ||
+    !UUID.test(workerId) ||
     !['gasoline', 'diesel'].includes(fuelType) ||
     !/^\d{1,6}\.\d{2}$/.test(liters) ||
-    !/^\d{10}$/.test(generatedAt) || !HEX64.test(signature)
-  ) throw new BadRequestException('Bad QR format');
+    !/^\d{10}$/.test(generatedAt) ||
+    !HEX64.test(signature)
+  )
+    throw new BadRequestException('Bad QR format');
   return {
-    qrId, workerId, fuelType: fuelType as Fuel, liters,
-    generatedAt: Number(generatedAt), signature,
+    qrId,
+    workerId,
+    fuelType: fuelType as Fuel,
+    liters,
+    generatedAt: Number(generatedAt),
+    signature,
     canonical: p.slice(0, 6).join('|'),
   };
 }
@@ -27,14 +35,23 @@ export function parseFuelQr(raw: string) {
 // v1|redeemId|userId|rewardId|createdAt|signature
 export function parseRedeemQr(raw: string) {
   const p = raw.split('|');
-  if (p.length !== 6 || p[0] !== 'v1') throw new BadRequestException('Bad QR format');
+  if (p.length !== 6 || p[0] !== 'v1')
+    throw new BadRequestException('Bad QR format');
   const [, redeemId, userId, rewardId, createdAt, signature] = p;
   if (
-    !UUID.test(redeemId) || !UUID.test(userId) || !UUID.test(rewardId) ||
-    !/^\d{10}$/.test(createdAt) || !HEX64.test(signature)
-  ) throw new BadRequestException('Bad QR format');
+    !UUID.test(redeemId) ||
+    !UUID.test(userId) ||
+    !UUID.test(rewardId) ||
+    !/^\d{10}$/.test(createdAt) ||
+    !HEX64.test(signature)
+  )
+    throw new BadRequestException('Bad QR format');
   return {
-    redeemId, userId, rewardId, createdAt: Number(createdAt), signature,
+    redeemId,
+    userId,
+    rewardId,
+    createdAt: Number(createdAt),
+    signature,
     canonical: p.slice(0, 5).join('|'),
   };
 }
@@ -49,8 +66,11 @@ export function verifyHmac(data: string, sig: string, key: string) {
 }
 
 // مفتاح استبدال خاص بكل زبون، مشتق ولا يُخزَّن. يتغير عند تغيّر tokenVersion
-export const deriveRedeemKey = (userId: string, tokenVersion: number, master: string) =>
-  hmacHex(`redeem-key|${userId}|${tokenVersion}`, master);
+export const deriveRedeemKey = (
+  userId: string,
+  tokenVersion: number,
+  master: string,
+) => hmacHex(`redeem-key|${userId}|${tokenVersion}`, master);
 
 // معادلة مؤقتة: 1 نقطة لكل لتر. عدّلها هنا فقط عندما تتحدد المعادلة
 const RATE_MILLI: Record<Fuel, number> = { gasoline: 1000, diesel: 1000 };

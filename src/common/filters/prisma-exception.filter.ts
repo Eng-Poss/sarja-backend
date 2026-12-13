@@ -1,13 +1,22 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { ErrorCode } from '../errors/error-codes.enum';
 
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(PrismaExceptionFilter.name);
+
   catch(exception: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<Request>();
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let code: string = ErrorCode.DATABASE_ERROR;
@@ -28,6 +37,12 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         statusCode = HttpStatus.BAD_REQUEST;
         code = ErrorCode.INVALID_REFERENCE;
         message = 'Invalid relation reference';
+        break;
+      default:
+        this.logger.error(
+          `${request.method} ${request.url} | Prisma ${exception.code}`,
+          exception.stack,
+        );
         break;
     }
 

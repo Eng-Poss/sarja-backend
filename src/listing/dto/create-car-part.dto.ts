@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PartCondition } from '@prisma/client';
-import { IsString, IsNotEmpty, IsEnum, IsOptional } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateCarPartDto {
   @ApiProperty({
@@ -11,9 +11,12 @@ export class CreateCarPartDto {
   @IsNotEmpty()
   partName: string;
 
-  @IsString()
-  @IsNotEmpty()
-  condition: string;
+  @ApiProperty({
+    enum: PartCondition,
+    example: PartCondition.original,
+  })
+  @IsEnum(PartCondition)
+  condition: PartCondition;
 
   @ApiPropertyOptional({
     example: 'Changed in 2025',

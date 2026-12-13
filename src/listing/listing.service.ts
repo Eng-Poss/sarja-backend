@@ -1,24 +1,51 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateListingDto } from './dto/create-listing.dto';
-import { Category, CategoryType, Currency, ListingStatus, Prisma } from '@prisma/client';
+import {
+  Category,
+  CategoryType,
+  Currency,
+  Listing,
+  ListingStatus,
+  Prisma,
+  UserRole,
+} from '@prisma/client';
+import { JwtPayload } from 'src/auth/types/jwt-payload.type';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
+import { validateImageBuffer } from 'src/common/utils/image-validation.util';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SupabaseStorageService } from 'src/storage/supabase-storage.service';
+import { CreateListingDto } from './dto/create-listing.dto';
+import { GetAdminCarListingsDto } from './dto/get-admin-car.dto';
+import { GetAdminListingsDto } from './dto/get-admin-listing.dto';
+import { GetAdminRealEstateListingsDto } from './dto/get-admin-real-estate.dto';
+import { GetListingsDto } from './dto/get-listing.dto';
+import { GetPublicCarDto } from './dto/get-public-car.dto';
+import { GetPublicRealEstateDto } from './dto/get-public-real-estate.dto';
 import { UpdateListingDto } from './dto/update-listing.dto';
+import { ListingStatusHelper } from './helpers/listing-status.helper';
 import { ListingTransactionHelper } from './helpers/listing-transaction.helper';
 import { ListingValidationHelper } from './helpers/listing-validation.helper';
-import { GetListingsDto } from './dto/get-listing.dto';
-import { ListingStatusHelper } from './helpers/listing-status.helper';
-import { GetAdminListingsDto } from './dto/get-admin-listing.dto';
-import { SupabaseStorageService } from 'src/storage/supabase-storage.service';
-import { GetPublicRealEstateDto } from './dto/get-public-real-estate.dto';
-import { GetPublicCarDto } from './dto/get-public-car.dto';
+
+type FormattableListing = Listing & {
+  images?: Array<{ imageUrl: string }>;
+  thumbnail?: string | null;
+  [key: string]: unknown;
+};
+
+type PublicListingsQuery = Partial<GetListingsDto> & {
+  categoryType?: CategoryType;
+  Currency?: string;
+};
 
 @Injectable()
 export class ListingService {
+  private readonly logger = new Logger(ListingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly validationHelper: ListingValidationHelper,
@@ -27,90 +54,94 @@ export class ListingService {
     private readonly storageService: SupabaseStorageService,
   ) {}
 
-  // async createListing(
-  //     userId: string,
-  //     dto: CreateListingDto,
-
-  // ){
-  //     await this.validationHelper.validateUser(userId);
-  //     const detailType = this.validationHelper.validateDetailType(dto);
-  //     const category = await this.validationHelper.validateCategory(dto.categoryId, detailType);
-  //     if(detailType === CategoryType.real_estate){
-  //         await this.validationHelper.validateSubCategory(category,dto.realEstateDetail?.subCategoryId,);
-  //     }
-  //     await this.validationHelper.validateOwnershipStatus(
-  //         dto.realEstateDetail?.ownershipId,
-  //     );
-  //     return this.transactionHelper.createListingTransaction(userId,dto,category,detailType);
-  // }
-
   async createListingWithImages(
     userId: string,
     dto: CreateListingDto,
     files?: Express.Multer.File[],
   ) {
+    const fileList = files ?? [];
+    if (fileList.length > 20) {
+      throw new BadRequestException({
+        code: ErrorCode.MAX_IMAGES_REACHED,
+        message: 'Maximum number of images is 20',
+      });
+    }
+
+    for (const file of fileList) {
+      validateImageBuffer(file);
+    }
+
     await this.validationHelper.validateUser(userId);
     this.validationHelper.validatePriceStructure(dto);
     const detailType = this.validationHelper.validateDetailType(dto);
+
     if (detailType === CategoryType.car && dto.carDetail) {
       await this.validationHelper.validateCarBrandAndModel(
         dto.carDetail.brandId,
         dto.carDetail.modelId,
       );
+      await this.validationHelper.validateLocation(
+        dto.carDetail.governorateId,
+        dto.carDetail.districtId,
+        dto.carDetail.villageId,
+      );
     }
+
     const category = await this.validationHelper.validateCategory(
       dto.categoryId,
       detailType,
     );
 
-    if (detailType === CategoryType.real_estate) {
+    if (detailType === CategoryType.real_estate && dto.realEstateDetail) {
       await this.validationHelper.validateSubCategory(
         category,
-        dto.realEstateDetail?.subCategoryId,
+        dto.realEstateDetail.subCategoryId,
+      );
+      await this.validationHelper.validateOwnershipStatus(
+        dto.realEstateDetail.ownershipId,
+      );
+      await this.validationHelper.validateLocation(
+        dto.realEstateDetail.governorateId,
+        dto.realEstateDetail.districtId,
+        dto.realEstateDetail.villageId,
       );
     }
-    await this.validationHelper.validateOwnershipStatus(
-      dto.realEstateDetail?.ownershipId,
-    );
 
-    const result = await this.transactionHelper.createListingTransaction(
-      userId,
-      dto,
-      category,
-      detailType,
-    );
-    const listingId = result.data.listing.id;
-
-    if (files && files.length > 0) {
-      if (files.length > 20) {
-        throw new BadRequestException({
-          code: ErrorCode.MAX_IMAGES_REACHED,
-          message: 'Maximum number of images is 20',
-        });
+    const uploadedUrls: string[] = [];
+    try {
+      for (const file of fileList) {
+        const imageUrl = await this.storageService.uploadImage(file);
+        uploadedUrls.push(imageUrl);
       }
 
-      const uploadedImagesData = await Promise.all(
-        files.map(async (file, index) => {
-          const imageUrl = await this.storageService.uploadImage(file);
-          return {
-            listingId,
-            imageUrl,
-            orderIndex: index,
-          };
-        }),
+      const result = await this.transactionHelper.createListingTransaction(
+        userId,
+        dto,
+        category,
+        detailType,
+        uploadedUrls,
       );
 
-      await this.prisma.listingImage.createMany({
-        data: uploadedImagesData,
-      });
+      return {
+        message: fileList.length
+          ? 'Listing and images created successfully'
+          : 'Listing created successfully',
+        data: result.data,
+      };
+    } catch (error) {
+      if (uploadedUrls.length > 0) {
+        await Promise.allSettled(
+          uploadedUrls.map((url) =>
+            this.storageService.deleteImage(url).catch((err: unknown) => {
+              this.logger.warn(
+                `Rollback image delete failed for ${url}: ${err instanceof Error ? err.message : String(err)}`,
+              );
+            }),
+          ),
+        );
+      }
+      throw error;
     }
-
-    return {
-      message: files?.length
-        ? 'Listing and images created successfully'
-        : 'Listing created successfully',
-      data: result.data,
-    };
   }
 
   async updateListing(id: string, userId: string, dto: UpdateListingDto) {
@@ -126,7 +157,7 @@ export class ListingService {
     }
 
     if (listing.userId !== userId) {
-      throw new BadRequestException({
+      throw new ForbiddenException({
         code: ErrorCode.INSUFFICIENT_PERMISSIONS,
         message: 'You are not allowed to edit this listing',
       });
@@ -140,6 +171,11 @@ export class ListingService {
       await this.validationHelper.validateCarBrandAndModel(
         dto.carDetail.brandId,
         dto.carDetail.modelId,
+      );
+      await this.validationHelper.validateLocation(
+        dto.carDetail.governorateId,
+        dto.carDetail.districtId,
+        dto.carDetail.villageId,
       );
     }
 
@@ -158,9 +194,17 @@ export class ListingService {
         );
       }
     }
-    await this.validationHelper.validateOwnershipStatus(
-      dto.realEstateDetail?.ownershipId,
-    );
+
+    if (detailType === CategoryType.real_estate && dto.realEstateDetail) {
+      await this.validationHelper.validateOwnershipStatus(
+        dto.realEstateDetail.ownershipId,
+      );
+      await this.validationHelper.validateLocation(
+        dto.realEstateDetail.governorateId,
+        dto.realEstateDetail.districtId,
+        dto.realEstateDetail.villageId,
+      );
+    }
 
     return this.transactionHelper.updateListingTransaction(
       listing,
@@ -184,7 +228,7 @@ export class ListingService {
     }
 
     if (listing.userId !== userId) {
-      throw new BadRequestException({
+      throw new ForbiddenException({
         code: ErrorCode.INSUFFICIENT_PERMISSIONS,
         message: 'You are not allowed to delete this listing',
       });
@@ -192,11 +236,13 @@ export class ListingService {
 
     return this.transactionHelper.deleteListingTransaction(listing);
   }
-  async getAdminListingsByType(type: 'real_estate' | 'car', query: any) {
+
+  async getAdminListingsByType(
+    type: 'real_estate' | 'car',
+    query: GetAdminCarListingsDto | GetAdminRealEstateListingsDto,
+  ) {
     const where: Prisma.ListingWhereInput = {
-      category: {
-        type,
-      },
+      category: { type },
     };
 
     if (query.status) {
@@ -204,13 +250,11 @@ export class ListingService {
     }
 
     if (query.isFeatured !== undefined) {
-      where.isFeatured =
-        query.isFeatured === 'true' || query.isFeatured === true;
+      where.isFeatured = query.isFeatured === 'true';
     }
 
     if (query.isReserved !== undefined) {
-      where.isReserved =
-        query.isReserved === 'true' || query.isReserved === true;
+      where.isReserved = query.isReserved === 'true';
     }
 
     if (query.search) {
@@ -218,6 +262,126 @@ export class ListingService {
         { title: { contains: query.search, mode: 'insensitive' } },
         { description: { contains: query.search, mode: 'insensitive' } },
       ];
+    }
+
+    if (type === 'car') {
+      const carQuery = query as GetAdminCarListingsDto;
+      const carWhere: Prisma.CarDetailWhereInput = {
+        ...(carQuery.company && {
+          company: { contains: carQuery.company, mode: 'insensitive' },
+        }),
+        ...(carQuery.model && {
+          model: { contains: carQuery.model, mode: 'insensitive' },
+        }),
+        ...((carQuery.minYear !== undefined ||
+          carQuery.maxYear !== undefined) && {
+          year: {
+            ...(carQuery.minYear !== undefined && {
+              gte: Number(carQuery.minYear),
+            }),
+            ...(carQuery.maxYear !== undefined && {
+              lte: Number(carQuery.maxYear),
+            }),
+          },
+        }),
+        ...(carQuery.transmission && { transmission: carQuery.transmission }),
+        ...(carQuery.mechanicalCondition && {
+          mechanicalCondition: carQuery.mechanicalCondition,
+        }),
+        ...(carQuery.registrationType && {
+          registrationType: carQuery.registrationType,
+        }),
+        ...(carQuery.fuelType && { fuelType: carQuery.fuelType }),
+      };
+
+      if (Object.keys(carWhere).length > 0) {
+        where.carDetail = carWhere;
+      }
+    } else {
+      const reQuery = query as GetAdminRealEstateListingsDto;
+      const reAnd: Prisma.RealEstateDetailWhereInput[] = [];
+
+      if (reQuery.ownershipId) {
+        reAnd.push({ ownershipId: reQuery.ownershipId });
+      }
+      if (reQuery.rooms !== undefined) {
+        reAnd.push({ rooms: Number(reQuery.rooms) });
+      }
+      if (reQuery.minArea !== undefined || reQuery.maxArea !== undefined) {
+        reAnd.push({
+          OR: [
+            {
+              areaResidential: {
+                ...(reQuery.minArea !== undefined && {
+                  gte: Number(reQuery.minArea),
+                }),
+                ...(reQuery.maxArea !== undefined && {
+                  lte: Number(reQuery.maxArea),
+                }),
+              },
+            },
+            {
+              areaLand: {
+                ...(reQuery.minArea !== undefined && {
+                  gte: Number(reQuery.minArea),
+                }),
+                ...(reQuery.maxArea !== undefined && {
+                  lte: Number(reQuery.maxArea),
+                }),
+              },
+            },
+          ],
+        });
+      }
+
+      if (reQuery.region) {
+        const [matchingGovs, matchingDistricts] = await Promise.all([
+          this.prisma.governorate.findMany({
+            where: { name: { contains: reQuery.region, mode: 'insensitive' } },
+            select: { id: true },
+          }),
+          this.prisma.district.findMany({
+            where: { name: { contains: reQuery.region, mode: 'insensitive' } },
+            select: { id: true },
+          }),
+        ]);
+        const regionOr: Prisma.RealEstateDetailWhereInput[] = [
+          { street: { contains: reQuery.region, mode: 'insensitive' } },
+          { landmark: { contains: reQuery.region, mode: 'insensitive' } },
+        ];
+        if (matchingGovs.length > 0) {
+          regionOr.push({
+            governorateId: { in: matchingGovs.map((g) => g.id) },
+          });
+        }
+        if (matchingDistricts.length > 0) {
+          regionOr.push({
+            districtId: { in: matchingDistricts.map((d) => d.id) },
+          });
+        }
+        reAnd.push({ OR: regionOr });
+      }
+
+      if (reQuery.village) {
+        const matchingVillages = await this.prisma.village.findMany({
+          where: { name: { contains: reQuery.village, mode: 'insensitive' } },
+          select: { id: true },
+        });
+        const villageOr: Prisma.RealEstateDetailWhereInput[] = [
+          { street: { contains: reQuery.village, mode: 'insensitive' } },
+          { landmark: { contains: reQuery.village, mode: 'insensitive' } },
+        ];
+        if (matchingVillages.length > 0) {
+          villageOr.push({
+            villageId: { in: matchingVillages.map((v) => v.id) },
+          });
+        }
+        reAnd.push({ OR: villageOr });
+      }
+
+      if (reAnd.length > 0) {
+        where.realEstateDetail = { AND: reAnd };
+      }
     }
 
     const listings = await this.prisma.listing.findMany({
@@ -233,15 +397,14 @@ export class ListingService {
           },
         },
         images: {
-          orderBy: {
-            orderIndex: 'asc',
-          },
+          orderBy: { orderIndex: 'asc' },
           take: 1,
         },
+        ...(type === 'car'
+          ? { carDetail: { include: { parts: true } } }
+          : { realEstateDetail: true }),
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { createdAt: 'desc' },
     });
 
     return {
@@ -251,56 +414,50 @@ export class ListingService {
       },
     };
   }
+
   async getRealEstateListings(query: GetPublicRealEstateDto) {
     return this.getAllListings({
       ...query,
-      categoryType: 'real_estate',
-    } as any);
+      categoryType: CategoryType.real_estate,
+    });
   }
 
   async getCarListings(query: GetPublicCarDto) {
     return this.getAllListings({
       ...query,
-      categoryType: 'car',
-    } as any);
+      categoryType: CategoryType.car,
+    });
   }
 
   async getMyListings(userId: string) {
     const listings = await this.prisma.listing.findMany({
-      where: {
-        userId,
-      },
+      where: { userId },
       include: {
         images: {
-          orderBy: {
-            orderIndex: 'asc',
-          },
+          orderBy: { orderIndex: 'asc' },
         },
         carDetail: true,
         realEstateDetail: true,
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { createdAt: 'desc' },
     });
 
     return {
       message: 'User listings fetched successfully',
       data: {
-        listings: listings.map((listing) => this.formatListingResponse(listing)),
+        listings: listings.map((listing) =>
+          this.formatListingResponse(listing),
+        ),
       },
     };
   }
-  async getListingById(id: string) {
+
+  async getListingById(id: string, currentUser?: JwtPayload) {
     const listing = await this.prisma.listing.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
       include: {
         images: {
-          orderBy: {
-            orderIndex: 'asc',
-          },
+          orderBy: { orderIndex: 'asc' },
         },
         category: true,
         user: {
@@ -317,7 +474,14 @@ export class ListingService {
       },
     });
 
-    if (!listing) {
+    const isOwnerOrAdmin =
+      currentUser?.role === UserRole.admin ||
+      (currentUser?.sub !== undefined && currentUser.sub === listing?.userId);
+
+    if (
+      !listing ||
+      (listing.status !== ListingStatus.approved && !isOwnerOrAdmin)
+    ) {
       throw new NotFoundException({
         code: ErrorCode.LISTING_NOT_FOUND,
         message: 'Listing not found',
@@ -330,52 +494,55 @@ export class ListingService {
       },
     };
   }
-  async getAllListings(dto: any) {
-    const where: Prisma.ListingWhereInput = {};
 
-    // 1. الحالة: نعرض فقط الإعلانات المقبولة للعامة
-    where.status = ListingStatus.approved;
+  async getAllListings(dto: PublicListingsQuery) {
+    const where: Prisma.ListingWhereInput = {
+      status: ListingStatus.approved,
+    };
 
-    // 2. نوع التصنيف (سيارة أو عقار)
     if (dto.categoryType) {
       where.category = {
-        type: dto.categoryType as 'car' | 'real_estate',
+        type: dto.categoryType,
       };
     }
 
     const locationFilter = {
-      ...(dto.governorateId !== undefined && { governorateId: Number(dto.governorateId) }),
-      ...(dto.districtId !== undefined && { districtId: Number(dto.districtId) }),
+      ...(dto.governorateId !== undefined && {
+        governorateId: Number(dto.governorateId),
+      }),
+      ...(dto.districtId !== undefined && {
+        districtId: Number(dto.districtId),
+      }),
       ...(dto.villageId !== undefined && { villageId: Number(dto.villageId) }),
     };
     const hasLocationFilter = Object.keys(locationFilter).length > 0;
 
-    // =====================================================
-    // 3. فلاتر العقارات (حسب الوثيقة 9.2)
-    // =====================================================
     const hasRealEstateSpecificFilter = Boolean(
       dto.ownershipId ||
-        dto.minArea !== undefined ||
-        dto.maxArea !== undefined ||
-        dto.rooms !== undefined ||
-        dto.floorNumber !== undefined ||
-        dto.totalFloors !== undefined ||
-        dto.subCategoryId,
+      dto.minArea !== undefined ||
+      dto.maxArea !== undefined ||
+      dto.rooms !== undefined ||
+      dto.floorNumber !== undefined ||
+      dto.totalFloors !== undefined ||
+      dto.subCategoryId,
     );
 
     if (
       hasRealEstateSpecificFilter ||
-      (dto.categoryType === 'real_estate' && hasLocationFilter)
+      (dto.categoryType === CategoryType.real_estate && hasLocationFilter)
     ) {
       where.realEstateDetail = {
         ...(dto.subCategoryId && { subCategoryId: dto.subCategoryId }),
         ...(dto.ownershipId && { ownershipId: dto.ownershipId }),
         ...(dto.rooms !== undefined && { rooms: Number(dto.rooms) }),
-        ...(dto.floorNumber !== undefined && { floorNumber: Number(dto.floorNumber) }),
-        ...(dto.totalFloors !== undefined && { totalFloors: Number(dto.totalFloors) }),
+        ...(dto.floorNumber !== undefined && {
+          floorNumber: Number(dto.floorNumber),
+        }),
+        ...(dto.totalFloors !== undefined && {
+          totalFloors: Number(dto.totalFloors),
+        }),
         ...locationFilter,
 
-        // البحث في مساحة السكن OR مساحة الأرض
         ...((dto.minArea !== undefined || dto.maxArea !== undefined) && {
           OR: [
             {
@@ -395,33 +562,36 @@ export class ListingService {
       };
     }
 
-    // =====================================================
-    // 4. فلاتر السيارات (حسب الوثيقة 9.3)
-    // =====================================================
     const hasCarSpecificFilter = Boolean(
       dto.company ||
-        dto.model ||
-        dto.brandId ||
-        dto.modelId ||
-        dto.bodyType ||
-        dto.minYear !== undefined ||
-        dto.maxYear !== undefined ||
-        dto.transmission ||
-        dto.carClass ||
-        dto.mechanicalCondition ||
-        dto.registrationType ||
-        dto.fuelType,
+      dto.model ||
+      dto.brandId ||
+      dto.modelId ||
+      dto.bodyType ||
+      dto.minYear !== undefined ||
+      dto.maxYear !== undefined ||
+      dto.transmission ||
+      dto.carClass ||
+      dto.mechanicalCondition ||
+      dto.registrationType ||
+      dto.fuelType,
     );
 
     if (
       hasCarSpecificFilter ||
-      (dto.categoryType === 'car' && hasLocationFilter)
+      (dto.categoryType === CategoryType.car && hasLocationFilter)
     ) {
       where.carDetail = {
         ...(dto.brandId && { brandId: dto.brandId }),
         ...(dto.modelId && { modelId: dto.modelId }),
-        ...(dto.company && !dto.brandId && { company: { contains: dto.company, mode: 'insensitive' } }),
-        ...(dto.model && !dto.modelId && { model: { contains: dto.model, mode: 'insensitive' } }),
+        ...(dto.company &&
+          !dto.brandId && {
+            company: { contains: dto.company, mode: 'insensitive' },
+          }),
+        ...(dto.model &&
+          !dto.modelId && {
+            model: { contains: dto.model, mode: 'insensitive' },
+          }),
         ...((dto.minYear !== undefined || dto.maxYear !== undefined) && {
           year: {
             ...(dto.minYear !== undefined && { gte: Number(dto.minYear) }),
@@ -430,15 +600,19 @@ export class ListingService {
         }),
         ...(dto.transmission && { transmission: dto.transmission }),
         ...(dto.bodyType && { bodyType: dto.bodyType }),
-        ...(dto.carClass && !dto.bodyType && { carClass: { contains: dto.carClass, mode: 'insensitive' } }),
-        ...(dto.mechanicalCondition && { mechanicalCondition: dto.mechanicalCondition }),
+        ...(dto.carClass &&
+          !dto.bodyType && {
+            carClass: { contains: dto.carClass, mode: 'insensitive' },
+          }),
+        ...(dto.mechanicalCondition && {
+          mechanicalCondition: dto.mechanicalCondition,
+        }),
         ...(dto.registrationType && { registrationType: dto.registrationType }),
         ...(dto.fuelType && { fuelType: dto.fuelType }),
         ...locationFilter,
       };
     }
 
-    // Apply shared location filter on GET /listings when categoryType is omitted
     if (
       hasLocationFilter &&
       !dto.categoryType &&
@@ -456,34 +630,29 @@ export class ListingService {
       ];
     }
 
-    // =====================================================
-    // 5. الفلاتر العامة (تنطبق على العقارات والسيارات)
-    // =====================================================
     if (dto.categoryId) {
       where.categoryId = dto.categoryId;
     }
 
     if (dto.listingType) {
-      where.listingType = dto.listingType; // (sale, rent, investment)
+      where.listingType = dto.listingType;
     }
 
     if (dto.isFeatured !== undefined) {
-      where.isFeatured = dto.isFeatured === 'true' || dto.isFeatured === true;
+      where.isFeatured = dto.isFeatured === 'true';
     }
 
     const rawCurrency = dto.currency || dto.Currency;
     if (rawCurrency) {
       const lower = String(rawCurrency).trim().toLowerCase();
       where.currency =
-        lower === 'lira' || lower === 'syp'
-          ? Currency.lira
-          : Currency.Dollar;
+        lower === 'lira' || lower === 'syp' ? Currency.lira : Currency.Dollar;
     }
 
-    if (dto.minPrice || dto.maxPrice) {
+    if (dto.minPrice !== undefined || dto.maxPrice !== undefined) {
       where.priceValue = {
-        ...(dto.minPrice && { gte: Number(dto.minPrice) }),
-        ...(dto.maxPrice && { lte: Number(dto.maxPrice) }),
+        ...(dto.minPrice !== undefined && { gte: Number(dto.minPrice) }),
+        ...(dto.maxPrice !== undefined && { lte: Number(dto.maxPrice) }),
       };
     }
 
@@ -494,38 +663,44 @@ export class ListingService {
       ];
     }
 
-    // =====================================================
-    // 6. تنفيذ الاستعلام مع Pagination
-    // =====================================================
-    const page = Number(dto.page) || 1;
-    const limit = Number(dto.limit) || 10;
+    const page = Math.max(Number(dto.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(dto.limit) || 10, 1), 100);
     const skip = (page - 1) * limit;
 
-    const [listings, total] = await this.prisma.$transaction([
-      this.prisma.listing.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          images: { orderBy: { orderIndex: 'asc' }, take: 1 },
-          category: true,
-          carDetail: { include: { parts: true } },
-          realEstateDetail: true,
-          user: {
-            select: { id: true, firstName: true, lastName: true, phone: true, location: true },
+    const [listings, total] = await this.prisma.$transaction(
+      [
+        this.prisma.listing.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            images: { orderBy: { orderIndex: 'asc' }, take: 1 },
+            category: true,
+            carDetail: { include: { parts: true } },
+            realEstateDetail: true,
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                location: true,
+              },
+            },
           },
-        },
-      }),
-      this.prisma.listing.count({ where }),
-    ],
-    {
-      maxWait: 15000,
-      timeout: 15000
-    }
-  );
+        }),
+        this.prisma.listing.count({ where }),
+      ],
+      {
+        maxWait: 15000,
+        timeout: 15000,
+      },
+    );
 
-    const listingsWithThumbnail = listings.map((listing) => this.addThumbnail(listing));
+    const listingsWithThumbnail = listings.map((listing) =>
+      this.addThumbnail(listing),
+    );
 
     return {
       data: {
@@ -540,15 +715,15 @@ export class ListingService {
     };
   }
 
-
-
-
   async submitListing(id: string, userId: string) {
     return this.statusHelper.submitListing(id, userId);
   }
-  async approveListing(id: string, userId: string) {
+
+  async approveListing(id: string, _userId?: string) {
+    void _userId;
     return this.statusHelper.approveListing(id);
   }
+
   async rejectListing(id: string) {
     return this.statusHelper.rejectListing(id);
   }
@@ -556,12 +731,15 @@ export class ListingService {
   async archiveListing(id: string) {
     return this.statusHelper.archiveListing(id);
   }
+
   async featureListing(id: string) {
     return this.statusHelper.featureListing(id);
   }
+
   async reserveListing(id: string) {
     return this.statusHelper.reserveListing(id);
   }
+
   async getAdminListings(query: GetAdminListingsDto) {
     const where: Prisma.ListingWhereInput = {};
 
@@ -579,18 +757,8 @@ export class ListingService {
 
     if (query.search) {
       where.OR = [
-        {
-          title: {
-            contains: query.search,
-            mode: 'insensitive',
-          },
-        },
-        {
-          description: {
-            contains: query.search,
-            mode: 'insensitive',
-          },
-        },
+        { title: { contains: query.search, mode: 'insensitive' } },
+        { description: { contains: query.search, mode: 'insensitive' } },
       ];
     }
 
@@ -611,21 +779,15 @@ export class ListingService {
         },
         category: true,
         images: {
-          orderBy: {
-            orderIndex: 'asc',
-          },
+          orderBy: { orderIndex: 'asc' },
           take: 1,
         },
         carDetail: {
-          include: {
-            parts: true,
-          },
+          include: { parts: true },
         },
         realEstateDetail: true,
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { createdAt: 'desc' },
     });
 
     return {
@@ -636,50 +798,32 @@ export class ListingService {
     };
   }
 
-  // private addThumbnail(listing: any) {
-
-  //     return {
-  //         ...listing,
-
-  //         thumbnail:
-  //             listing.images?.length > 0
-  //                 ? [...listing.images]
-  //                     .sort(
-  //                         (a,b)=>a.orderIndex-b.orderIndex
-  //                     )[0]
-  //                     .imageUrl
-  //                 : null,
-  //     };
-  // }
-  private formatListingResponse(listing: any) {
-    if (!listing) return listing;
-    
-    // ✅ استبعاد صريح ومتعمد لهذه الحقول نهائياً من الرد
-    const { 
-      images, 
-      priceValue, 
-      currency, 
-      officeId, 
-      isNegotiable, 
-      priceOnCall, 
-      ...restOfListing 
+  private formatListingResponse(listing: FormattableListing) {
+    const {
+      images,
+      priceValue,
+      currency,
+      officeId: _officeId,
+      ...restOfListing
     } = listing;
+    void _officeId;
 
-    const safePriceValue = priceValue 
-      ? Number(priceValue.toString()) 
-      : 0;
+    const safePriceValue =
+      priceValue !== undefined && priceValue !== null
+        ? Number(priceValue.toString())
+        : 0;
 
     return {
       ...restOfListing,
       price: {
-        Currency: currency || 'Dollar', 
+        Currency: currency || Currency.Dollar,
         Value: safePriceValue,
       },
       thumbnail: images?.[0]?.imageUrl || listing.thumbnail || null,
     };
   }
-  
-  private addThumbnail(listing: any) {
+
+  private addThumbnail(listing: FormattableListing) {
     return this.formatListingResponse(listing);
   }
 
@@ -702,7 +846,12 @@ export class ListingService {
     return this.transactionHelper.deleteListingTransaction(listing);
   }
 
-  async adminUpdateListing(id: string, adminId: string, dto: UpdateListingDto) {
+  async adminUpdateListing(
+    id: string,
+    _adminId: string,
+    dto: UpdateListingDto,
+  ) {
+    void _adminId;
     const listing = await this.prisma.listing.findUnique({
       where: { id },
     });
@@ -716,12 +865,24 @@ export class ListingService {
 
     if (listing.status === ListingStatus.archived) {
       throw new BadRequestException({
-        code: 'INVALID_LISTING_STATUS',
+        code: ErrorCode.INVALID_LISTING_STATUS,
         message: 'Cannot edit an archived listing. Restore it first.',
       });
     }
 
     const detailType = this.validationHelper.validateUpdateDetailType(dto);
+
+    if (detailType === CategoryType.car && dto.carDetail) {
+      await this.validationHelper.validateCarBrandAndModel(
+        dto.carDetail.brandId,
+        dto.carDetail.modelId,
+      );
+      await this.validationHelper.validateLocation(
+        dto.carDetail.governorateId,
+        dto.carDetail.districtId,
+        dto.carDetail.villageId,
+      );
+    }
 
     let category: Category | null = null;
 
@@ -739,9 +900,16 @@ export class ListingService {
       }
     }
 
-    await this.validationHelper.validateOwnershipStatus(
-      dto.realEstateDetail?.ownershipId,
-    );
+    if (detailType === CategoryType.real_estate && dto.realEstateDetail) {
+      await this.validationHelper.validateOwnershipStatus(
+        dto.realEstateDetail.ownershipId,
+      );
+      await this.validationHelper.validateLocation(
+        dto.realEstateDetail.governorateId,
+        dto.realEstateDetail.districtId,
+        dto.realEstateDetail.villageId,
+      );
+    }
 
     return this.transactionHelper.updateListingTransaction(
       listing,

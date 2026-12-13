@@ -38,7 +38,7 @@ const OUTLET_ID = 'e1f2a3b4-1111-4222-8333-444455556666';
 const WORKER_ID = 'd4d4d4d4-1111-4222-8333-444455556666';
 
 @ApiTags('Loyalty')
-@ApiBearerAuth()
+@ApiBearerAuth('access-token')
 @Controller('loyalty')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LoyaltyController {

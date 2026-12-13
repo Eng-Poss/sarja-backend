@@ -12,10 +12,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     configService: ConfigService,
     private readonly prisma: PrismaService,
   ) {
+    const secret = configService.get<string>('JWT_SECRET');
+    if (!secret) {
+      throw new Error('JWT_SECRET is not configured');
+    }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET')!,
+      secretOrKey: secret,
     });
   }
 
@@ -29,8 +33,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         phone: true,
         role: true,
         status: true,
-        tokenVersion: true,   
-        isVerified: true, 
+        tokenVersion: true,
+        isVerified: true,
       },
     });
 
@@ -43,7 +47,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     if (!user.isVerified) {
-      throw new UnauthorizedException('Account not verified. Please verify your phone number first.');
+      throw new UnauthorizedException(
+        'Account not verified. Please verify your phone number first.',
+      );
     }
 
     if (user.status === UserStatus.suspended) {
@@ -54,6 +60,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       sub: user.id,
       phone: user.phone,
       role: user.role,
+      status: user.status,
     };
   }
 }

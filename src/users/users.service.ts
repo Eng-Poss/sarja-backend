@@ -4,13 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
+import {
+  getPhoneLookupCandidates,
+  normalizePhone,
+} from 'src/common/utils/phone.util';
 import { ListingValidationHelper } from 'src/listing/helpers/listing-validation.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
-import { ChangePasswordDto } from './dto/change-password.dto';
-import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -19,13 +23,9 @@ export class UsersService {
     private readonly validationHelper: ListingValidationHelper,
   ) {}
 
-
-
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
+      where: { id: userId },
       select: {
         id: true,
         firstName: true,
@@ -49,17 +49,19 @@ export class UsersService {
 
     return {
       message: 'Profile retrieved successfully',
-      data: {
-        user,
-      },
+      data: { user },
     };
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     await this.validationHelper.validateUser(userId);
-    if (dto.phone) {
+
+    let normalizedPhone: string | undefined;
+    if (dto.phone !== undefined && dto.phone.trim().length > 0) {
+      normalizedPhone = normalizePhone(dto.phone);
+      const candidates = getPhoneLookupCandidates(dto.phone);
       const existingPhone = await this.prisma.user.findFirst({
-        where: { phone: dto.phone, NOT: { id: userId } },
+        where: { phone: { in: candidates }, NOT: { id: userId } },
       });
       if (existingPhone) {
         throw new ConflictException({
@@ -68,12 +70,17 @@ export class UsersService {
         });
       }
     }
+
     const user = await this.prisma.user.update({
-      where: {
-        id: userId,
-      },
+      where: { id: userId },
       data: {
-        ...dto,
+        ...(dto.firstName !== undefined && { firstName: dto.firstName.trim() }),
+        ...(dto.middleName !== undefined && {
+          middleName: dto.middleName.trim(),
+        }),
+        ...(dto.lastName !== undefined && { lastName: dto.lastName.trim() }),
+        ...(normalizedPhone !== undefined && { phone: normalizedPhone }),
+        ...(dto.location !== undefined && { location: dto.location.trim() }),
       },
       select: {
         id: true,
@@ -91,9 +98,7 @@ export class UsersService {
 
     return {
       message: 'Profile updated successfully',
-      data: {
-        user,
-      },
+      data: { user },
     };
   }
 
@@ -111,24 +116,18 @@ export class UsersService {
         status: true,
         createdAt: true,
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { createdAt: 'desc' },
     });
 
     return {
       message: 'Users retrieved successfully',
-      data: {
-        users,
-      },
+      data: { users },
     };
   }
 
   async getUserById(id: string) {
     const user = await this.prisma.user.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
       select: {
         id: true,
         firstName: true,
@@ -152,14 +151,11 @@ export class UsersService {
 
     return {
       message: 'User retrieved successfully',
-      data: {
-        user,
-      },
+      data: { user },
     };
   }
 
   async updateUserStatus(id: string, dto: UpdateUserStatusDto) {
-    // 1. نتأكد فقط من أن المستخدم موجود (بدون التحقق من حالته)
     const existingUser = await this.prisma.user.findUnique({
       where: { id },
     });
@@ -190,9 +186,7 @@ export class UsersService {
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
+      where: { id: userId },
     });
     if (!user) {
       throw new NotFoundException({

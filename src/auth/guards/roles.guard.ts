@@ -7,8 +7,12 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
-import { ROLES_KEY } from '../decorators/roles.decorator';
+import { Request } from 'express';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
+import { ROLES_KEY } from '../decorators/roles.decorator';
+import { CurrentUserData } from '../types/current-user.type';
+
+type RequestWithUser = Request & { user?: CurrentUserData };
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -24,7 +28,7 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<RequestWithUser>();
     const user = request.user;
 
     if (!user) {

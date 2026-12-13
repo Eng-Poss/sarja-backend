@@ -1,15 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsString,
-  IsNotEmpty,
   IsInt,
-  IsNumber,
-  IsUUID,
-  Min,
-  IsOptional,
-  IsLongitude,
   IsLatitude,
+  IsLongitude,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
 } from 'class-validator';
 
 export class CreateRealEstateDetailDto {
@@ -21,20 +22,21 @@ export class CreateRealEstateDetailDto {
   @IsUUID()
   subCategoryId: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'a8f9d4b2-5e7c-4b9a-8d12-9f1234567890',
     description: 'Ownership status id',
   })
-  @IsNotEmpty()
   @IsOptional()
   @IsUUID()
-  ownershipId: string;
+  ownershipId?: string;
 
   @ApiPropertyOptional({
     example: 500,
     description: 'Land area in square meters',
   })
   @IsNumber()
+  @Min(0)
+  @Max(100_000_000)
   @IsOptional()
   areaLand?: number;
 
@@ -43,6 +45,8 @@ export class CreateRealEstateDetailDto {
     description: 'Residential area in square meters',
   })
   @IsNumber()
+  @Min(0)
+  @Max(100_000_000)
   @IsOptional()
   areaResidential?: number;
 
@@ -53,6 +57,7 @@ export class CreateRealEstateDetailDto {
   @IsInt()
   @IsOptional()
   @Min(1)
+  @Max(1000)
   floorNumber?: number;
 
   @ApiPropertyOptional({
@@ -62,6 +67,7 @@ export class CreateRealEstateDetailDto {
   @IsInt()
   @IsOptional()
   @Min(1)
+  @Max(1000)
   totalFloors?: number;
 
   @ApiPropertyOptional({
@@ -70,6 +76,7 @@ export class CreateRealEstateDetailDto {
   @IsInt()
   @IsOptional()
   @Min(1)
+  @Max(1000)
   rooms?: number;
 
   @ApiPropertyOptional({ example: 1, description: 'معرّف المحافظة' })
@@ -87,21 +94,19 @@ export class CreateRealEstateDetailDto {
   @IsOptional()
   villageId?: number;
 
-
   @ApiPropertyOptional({
     example: 'Main Street',
   })
-  @IsOptional() 
+  @IsOptional()
   @IsString()
   street?: string;
 
   @ApiPropertyOptional({
     description: 'نقطة دلالية أو معلم بارز قريب من العقار',
   })
-  @IsOptional() 
+  @IsOptional()
   @IsString()
   landmark?: string;
-
 
   @ApiPropertyOptional({
     example: 32.7089,

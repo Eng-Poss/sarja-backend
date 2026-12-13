@@ -8,6 +8,15 @@ import {
 import { Response } from 'express';
 import { ErrorCode } from '../errors/error-codes.enum';
 
+const STATUS_CODE_MAP: Record<number, string> = {
+  [HttpStatus.BAD_REQUEST]: ErrorCode.VALIDATION_ERROR,
+  [HttpStatus.UNAUTHORIZED]: ErrorCode.UNAUTHORIZED,
+  [HttpStatus.FORBIDDEN]: ErrorCode.INSUFFICIENT_PERMISSIONS,
+  [HttpStatus.NOT_FOUND]: ErrorCode.RESOURCE_NOT_FOUND,
+  [HttpStatus.CONFLICT]: ErrorCode.RESOURCE_ALREADY_EXISTS,
+  [HttpStatus.TOO_MANY_REQUESTS]: 'TOO_MANY_REQUESTS',
+};
+
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: HttpException, host: ArgumentsHost) {
@@ -18,7 +27,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const errorResponse = exception.getResponse();
 
     let message = 'Something went wrong';
-    let code = this.defaultCodeForStatus(statusCode);
+    let code = STATUS_CODE_MAP[statusCode] ?? 'HTTP_ERROR';
 
     if (typeof errorResponse === 'string') {
       message = errorResponse;
@@ -46,22 +55,5 @@ export class HttpExceptionFilter implements ExceptionFilter {
         statusCode,
       },
     });
-  }
-
-  private defaultCodeForStatus(status: number): string {
-    switch (status) {
-      case HttpStatus.BAD_REQUEST:
-        return ErrorCode.VALIDATION_ERROR;
-      case HttpStatus.UNAUTHORIZED:
-        return ErrorCode.UNAUTHORIZED;
-      case HttpStatus.FORBIDDEN:
-        return ErrorCode.INSUFFICIENT_PERMISSIONS;
-      case HttpStatus.NOT_FOUND:
-        return ErrorCode.RESOURCE_NOT_FOUND;
-      case HttpStatus.CONFLICT:
-        return ErrorCode.RESOURCE_ALREADY_EXISTS;
-      default:
-        return 'HTTP_ERROR';
-    }
   }
 }

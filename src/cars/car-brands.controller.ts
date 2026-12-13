@@ -7,18 +7,10 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBody,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-import { CarClass, UserRole } from '@prisma/client';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
@@ -53,6 +45,7 @@ export class CarBrandsController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiBody({
     schema: {
       type: 'object',
@@ -91,6 +84,7 @@ export class CarBrandsController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiBody({
     schema: {
       type: 'object',
@@ -143,6 +137,7 @@ export class CarBrandsController {
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiResponse({
     status: 200,
     schema: {

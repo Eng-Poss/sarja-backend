@@ -1,4 +1,10 @@
-import { IsEnum, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MinLength,
+} from 'class-validator';
 import { OutletType } from '@prisma/client';
 
 export class CreateWorkerDto {

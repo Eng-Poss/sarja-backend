@@ -1,9 +1,10 @@
 import {
-  NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
-import { Currency, ListingStatus } from '@prisma/client';
+import { Currency, Listing, ListingStatus } from '@prisma/client';
 import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ListingValidationHelper } from './listing-validation.helper';
@@ -14,12 +15,16 @@ export class ListingStatusHelper {
     private readonly prisma: PrismaService,
     private readonly validationHelper: ListingValidationHelper,
   ) {}
-  private formatListing(listing: any) {
-    if (!listing) return listing;
-    
-    // ✅ استبعاد صريح للحقول غير المرغوبة
-    const { priceValue, currency, officeId, isNegotiable, priceOnCall, ...rest } = listing;
-    
+
+  private formatListing(listing: Listing) {
+    const {
+      priceValue,
+      currency,
+      officeId: _officeId,
+      ...rest
+    } = listing as Listing & { officeId: string | null };
+    void _officeId;
+
     return {
       ...rest,
       price: {
@@ -31,11 +36,10 @@ export class ListingStatusHelper {
       },
     };
   }
+
   async submitListing(id: string, userId: string) {
     const listing = await this.prisma.listing.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
     });
     if (!listing) {
       throw new NotFoundException({
@@ -44,7 +48,7 @@ export class ListingStatusHelper {
       });
     }
     if (listing.userId !== userId) {
-      throw new BadRequestException({
+      throw new ForbiddenException({
         code: ErrorCode.INSUFFICIENT_PERMISSIONS,
         message: 'You are not allowed to submit this listing',
       });
@@ -55,26 +59,18 @@ export class ListingStatusHelper {
       ListingStatus.rejected,
     );
     const updateListing = await this.prisma.listing.update({
-      where: {
-        id,
-      },
-      data: {
-        status: ListingStatus.pending,
-      },
+      where: { id },
+      data: { status: ListingStatus.pending },
     });
     return {
       message: 'Listing submitted successfully',
-      data: {
-        listing: this.formatListing(updateListing),
-      },
+      data: { listing: this.formatListing(updateListing) },
     };
   }
 
   async approveListing(id: string) {
     const listing = await this.prisma.listing.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
     });
     if (!listing) {
       throw new NotFoundException({
@@ -87,26 +83,18 @@ export class ListingStatusHelper {
       ListingStatus.pending,
     );
     const updateListing = await this.prisma.listing.update({
-      where: {
-        id,
-      },
-      data: {
-        status: ListingStatus.approved,
-      },
+      where: { id },
+      data: { status: ListingStatus.approved },
     });
     return {
       message: 'Listing approved successfully',
-      data: {
-        listing: this.formatListing(updateListing),
-      },
+      data: { listing: this.formatListing(updateListing) },
     };
   }
 
   async rejectListing(id: string) {
     const listing = await this.prisma.listing.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
     });
     if (!listing) {
       throw new NotFoundException({
@@ -119,26 +107,18 @@ export class ListingStatusHelper {
       ListingStatus.pending,
     );
     const updateListing = await this.prisma.listing.update({
-      where: {
-        id,
-      },
-      data: {
-        status: ListingStatus.rejected,
-      },
+      where: { id },
+      data: { status: ListingStatus.rejected },
     });
     return {
       message: 'Listing rejected successfully',
-      data: {
-        listing: this.formatListing(updateListing),
-      },
+      data: { listing: this.formatListing(updateListing) },
     };
   }
 
   async archiveListing(id: string) {
     const listing = await this.prisma.listing.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
     });
     if (!listing) {
       throw new NotFoundException({
@@ -151,20 +131,15 @@ export class ListingStatusHelper {
       ListingStatus.approved,
     );
     const updateListing = await this.prisma.listing.update({
-      where: {
-        id,
-      },
-      data: {
-        status: ListingStatus.archived,
-      },
+      where: { id },
+      data: { status: ListingStatus.archived },
     });
     return {
       message: 'Listing archive successfully',
-      data: {
-        listing: this.formatListing(updateListing),
-      },
+      data: { listing: this.formatListing(updateListing) },
     };
   }
+
   async featureListing(id: string) {
     const listing = await this.prisma.listing.findUnique({
       where: { id },
@@ -179,16 +154,12 @@ export class ListingStatusHelper {
 
     const updatedListing = await this.prisma.listing.update({
       where: { id },
-      data: {
-        isFeatured: !listing.isFeatured,
-      },
+      data: { isFeatured: !listing.isFeatured },
     });
 
     return {
       message: 'Listing feature status updated successfully',
-      data: {
-        listing: this.formatListing(updatedListing),
-      },
+      data: { listing: this.formatListing(updatedListing) },
     };
   }
 
@@ -206,16 +177,12 @@ export class ListingStatusHelper {
 
     const updatedListing = await this.prisma.listing.update({
       where: { id },
-      data: {
-        isReserved: !listing.isReserved,
-      },
+      data: { isReserved: !listing.isReserved },
     });
 
     return {
       message: 'Listing reservation status updated successfully',
-      data: {
-        listing: this.formatListing(updatedListing),
-      },
+      data: { listing: this.formatListing(updatedListing) },
     };
   }
 
@@ -233,23 +200,19 @@ export class ListingStatusHelper {
 
     if (listing.status !== ListingStatus.archived) {
       throw new BadRequestException({
-        code: 'INVALID_LISTING_STATUS',
+        code: ErrorCode.INVALID_LISTING_STATUS,
         message: 'Only archived listings can be restored',
       });
     }
 
     const updatedListing = await this.prisma.listing.update({
       where: { id },
-      data: {
-        status: ListingStatus.approved,
-      },
+      data: { status: ListingStatus.approved },
     });
 
     return {
       message: 'Listing restored successfully',
-      data: {
-        listing: this.formatListing(updatedListing),
-      },
+      data: { listing: this.formatListing(updatedListing) },
     };
   }
 }

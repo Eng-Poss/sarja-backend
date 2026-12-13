@@ -59,7 +59,6 @@ export class GetAdminRealEstateListingsDto {
   @IsString()
   ownershipId?: string;
 
-
   @ApiPropertyOptional({
     example: 3,
     description: 'Number of rooms (فرغلا ددع)',

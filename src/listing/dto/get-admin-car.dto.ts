@@ -1,7 +1,6 @@
 import {
   IsOptional,
   IsString,
-  IsNumber,
   IsEnum,
   IsInt,
   IsBooleanString,

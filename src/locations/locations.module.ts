@@ -7,7 +7,11 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [GovernoratesController, DistrictsController, VillagesController],
+  controllers: [
+    GovernoratesController,
+    DistrictsController,
+    VillagesController,
+  ],
   providers: [LocationsService],
   exports: [LocationsService],
 })

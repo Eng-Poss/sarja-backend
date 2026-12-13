@@ -11,8 +11,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
-  ApiOperation,
   ApiQuery,
   ApiResponse,
   ApiTags,
@@ -21,9 +21,9 @@ import { CarClass, UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { CarModelsService } from './car-models.service';
 import { CreateCarModelDto } from './create-car-model.dto';
 import { UpdateCarModelDto } from './update-car-model.dto';
-import { CarModelsService } from './car-models.service';
 
 @ApiTags('Cars')
 @Controller('cars/brands/:brandId/models')
@@ -33,6 +33,7 @@ export class CarModelsController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiBody({
     schema: {
       type: 'object',
@@ -86,6 +87,7 @@ export class CarModelsController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiBody({
     schema: {
       type: 'object',
@@ -130,15 +132,17 @@ export class CarModelsController {
     },
   })
   update(
+    @Param('brandId', ParseUUIDPipe) brandId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCarModelDto,
   ) {
-    return this.service.update(id, dto);
+    return this.service.update(brandId, id, dto);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiResponse({
     status: 200,
     schema: {
@@ -168,8 +172,11 @@ export class CarModelsController {
       },
     },
   })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.remove(id);
+  remove(
+    @Param('brandId', ParseUUIDPipe) brandId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.remove(brandId, id);
   }
 
   @Get()

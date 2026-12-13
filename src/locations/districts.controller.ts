@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
   ApiOperation,
   ApiParam,
@@ -21,10 +22,10 @@ import {
 import { UserRole } from '@prisma/client';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
-import { LocationsService } from './locations.service';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { CreateDistrictDto, UpdateDistrictDto } from './create-location.dto';
 import { GetLocationsQueryDto } from './get-locations-query.dto';
+import { LocationsService } from './locations.service';
 
 @ApiTags('Locations')
 @Controller('locations/governorates/:governorateId/districts')
@@ -64,13 +65,17 @@ export class DistrictsController {
   @ApiParam({ name: 'id', type: Number, example: 101 })
   @ApiResponse({ status: 200, description: 'District found successfully' })
   @ApiResponse({ status: 404, description: 'District not found' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.service.findOneDistrict(id);
+  findOne(
+    @Param('governorateId', ParseIntPipe) governorateId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.service.findOneDistrict(id, governorateId);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new district (Admin only)' })
   @ApiParam({ name: 'governorateId', type: Number })
   @ApiBody({ type: CreateDistrictDto })
@@ -79,33 +84,39 @@ export class DistrictsController {
     @Param('governorateId', ParseIntPipe) governorateId: number,
     @Body() dto: CreateDistrictDto,
   ) {
-    dto.governorateId = governorateId; // Ensure consistency with the URL parameter
+    dto.governorateId = governorateId;
     return this.service.createDistrict(dto);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a district (Admin only)' })
   @ApiParam({ name: 'id', type: Number })
   @ApiBody({ type: UpdateDistrictDto })
   @ApiResponse({ status: 200, description: 'District updated successfully' })
   @ApiResponse({ status: 404, description: 'District not found' })
   update(
+    @Param('governorateId', ParseIntPipe) governorateId: number,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateDistrictDto,
   ) {
-    return this.service.updateDistrict(id, dto);
+    return this.service.updateDistrict(id, dto, governorateId);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a district (Admin only)' })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 200, description: 'District deleted successfully' })
   @ApiResponse({ status: 404, description: 'District not found' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.service.removeDistrict(id);
+  remove(
+    @Param('governorateId', ParseIntPipe) governorateId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.service.removeDistrict(id, governorateId);
   }
 }

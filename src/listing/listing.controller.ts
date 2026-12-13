@@ -1,27 +1,21 @@
 import {
-  Controller,
-  UseGuards,
-  Post,
-  Get,
-  Patch,
-  Delete,
+  BadRequestException,
   Body,
-  Query,
+  Controller,
+  Delete,
+  Get,
+  Logger,
   Param,
   ParseUUIDPipe,
-  Logger,
+  Patch,
+  Post,
+  Query,
   Req,
-  BadRequestException,
   UploadedFiles,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
-import { ListingService } from './listing.service';
-import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
-import type { JwtPayload } from 'src/auth/types/jwt-payload.type';
-import { CreateListingDto } from './dto/create-listing.dto';
-import { GetListingsDto } from './dto/get-listing.dto';
-import { UpdateListingDto } from './dto/update-listing.dto';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -32,20 +26,32 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { FilesInterceptor } from '@nestjs/platform-express';
-import { ErrorCode } from 'src/common/errors/error-codes.enum';
-import { multerConfig } from 'src/images/config/multer.config';
-import { GetPublicRealEstateDto } from './dto/get-public-real-estate.dto';
-import { GetPublicCarDto } from './dto/get-public-car.dto';
 import {
+  CarClass,
   Currency,
+  FuelType,
   ListingType,
-  Transmission,
   MechanicalCondition,
   RegistrationType,
-  FuelType,
-  CarClass,
+  Transmission,
 } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate, ValidationError } from 'class-validator';
+import type { Request } from 'express';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from 'src/auth/guards/optional-jwt-auth.guard';
+import type { JwtPayload } from 'src/auth/types/jwt-payload.type';
+import { ErrorCode } from 'src/common/errors/error-codes.enum';
+import { RateLimit } from 'src/common/guards/rate-limit.guard';
+import { getClientIp } from 'src/common/utils/request.util';
+import { multerConfig } from 'src/images/config/multer.config';
+import { CreateListingDto } from './dto/create-listing.dto';
+import { GetListingsDto } from './dto/get-listing.dto';
+import { GetPublicCarDto } from './dto/get-public-car.dto';
+import { GetPublicRealEstateDto } from './dto/get-public-real-estate.dto';
+import { UpdateListingDto } from './dto/update-listing.dto';
+import { ListingService } from './listing.service';
 
 @ApiTags('Listings')
 @Controller('listings')
@@ -54,15 +60,25 @@ export class ListingController {
 
   constructor(private readonly listingService: ListingService) {}
 
-  // =========================================================================
-  // 🌍 1. PUBLIC ENDPOINTS (Guest Access)
-  // =========================================================================
+  private flattenValidationErrors(errors: ValidationError[]): string[] {
+    const messages: string[] = [];
+    for (const err of errors) {
+      if (err.constraints) {
+        messages.push(...Object.values(err.constraints));
+      }
+      if (err.children && err.children.length > 0) {
+        messages.push(...this.flattenValidationErrors(err.children));
+      }
+    }
+    return messages;
+  }
 
   @Get()
   @ApiOperation({ summary: 'Get public listings' })
   getAllListings(@Query() query: GetListingsDto) {
     return this.listingService.getAllListings(query);
   }
+
   @Get('real-estate')
   @ApiOperation({ summary: 'Get approved real estate listings' })
   @ApiQuery({ name: 'listingType', required: false, enum: ListingType })
@@ -127,7 +143,7 @@ export class ListingController {
   }
 
   @Get('mine')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get my listings' })
   getMyListings(@CurrentUser() user: JwtPayload) {
@@ -135,178 +151,25 @@ export class ListingController {
   }
 
   @Get(':id')
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get listing details by ID' })
   @ApiParam({ name: 'id', format: 'uuid' })
-  getListingById(@Param('id', ParseUUIDPipe) id: string) {
-    return this.listingService.getListingById(id);
+  getListingById(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user?: JwtPayload,
+  ) {
+    return this.listingService.getListingById(id, user);
   }
-
-  // =========================================================================
-  // 🔒 2. PROTECTED ENDPOINTS (Authenticated Users)
-  // =========================================================================
 
   @Post()
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
+  @RateLimit({ limit: 15, windowSeconds: 60 })
   @ApiBearerAuth('access-token')
-  @UseInterceptors(FilesInterceptor('images', 20, multerConfig)) 
-  @ApiConsumes('multipart/form-data') 
+  @UseInterceptors(FilesInterceptor('images', 20, multerConfig))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Create new listing with optional images',
-    description: `Send request as **multipart/form-data**:
-
-
----
-###  Rules for Front-End:
-1. **Price Currency**: Must be either \`"Dollar"\` or \`"lira"\`.
-2. **Listing Type**: Must be \`"buy"\`, \`"rental"\`, or \`"investment"\`.
-3. **Cars**:
-   - If \`mechanicalCondition\` is \`"used_parts"\`, **\`usedPartsDetails\`** is required to describe replaced/repaired parts.
-   - If \`mechanicalCondition\` is \`"clean"\`, omit \`usedPartsDetails\`.
-4. **Real Estate Categories**:
-   - **Lands / Agricultural**: Provide \`areaLand\` and \`ownershipId\` (omit floors/rooms).
-   - **Apartments / Offices / Shops / Showrooms**: Provide \`floorNumber\` and \`areaResidential\`.
-   - **Villas / Independent Houses**: Provide \`totalFloors\`, \`areaLand\`, \`areaResidential\`, and \`rooms\`.
-
----
-
-#### 1️⃣ Car Listing with Replaced Parts (\`used_parts\`)
-\`\`\`json
-{
-  "title": "2018 Kia Cerato",
-  "description": "Personal use with regular maintenance history.",
-  "listingType": "buy",
-  "categoryId": "21e3b52f-4bd8-493b-a73c-2b4c6815c79a",
-  "price": {
-    "Currency": "Dollar",
-    "Value": 12500
-  },
-  "carDetail": {
-    "company": "Kia",
-    "model": "Cerato",
-    "brandId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "modelId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-    "bodyType": "sedan",
-    "year": 2018,
-    "odometer": 120000,
-    "registrationType": "old",
-    "transmission": "automatic",
-    "fuelType": "gasoline",
-    "mechanicalCondition": "used_parts",
-    "usedPartsDetails": "Replaced engine in 2023, new front shock absorbers",
-    "governorateId": 1,
-    "districtId": 101,
-    "villageId": 10101,
-    "landmark": "Near Al-Bassel Roundabout"
-  }
-}
-\`\`\`
-
-#### 2️⃣ Car Listing in Clean Condition (\`clean\`)
-\`\`\`json
-{
-  "title": "2022 Hyundai Tucson",
-  "description": "Factory condition with zero paint or part replacements.",
-  "listingType": "buy",
-  "categoryId": "21e3b52f-4bd8-493b-a73c-2b4c6815c79a",
-  "price": {
-    "Currency": "Dollar",
-    "Value": 24000
-  },
-  "carDetail": {
-    "company": "Hyundai",
-    "model": "Tucson",
-    "brandId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "modelId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-    "bodyType": "suv",
-    "year": 2022,
-    "odometer": 35000,
-    "registrationType": "new",
-    "transmission": "automatic",
-    "fuelType": "gasoline",
-    "mechanicalCondition": "clean",
-    "governorateId": 1,
-    "districtId": 101,
-    "villageId": 10101
-  }
-}
-\`\`\`
-
-#### 3️⃣ Real Estate - Agricultural / Bare Land
-\`\`\`json
-{
-  "title": "Agricultural Land with Olive Trees",
-  "description": "Fertile land with water well and electricity available.",
-  "listingType": "buy",
-  "categoryId": "bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550",
-  "price": {
-    "Currency": "Dollar",
-    "Value": 45000
-  },
-  "realEstateDetail": {
-    "subCategoryId": "c3d4e5f6-a7b8-9012-cdef-123456789012",
-    "ownershipId": "d4e5f6a7-b8c9-0123-def1-234567890123",
-    "areaLand": 5000,
-    "governorateId": 1,
-    "districtId": 101,
-    "villageId": 10101,
-    "landmark": "Main Farm Road",
-    "latitude": 32.7089,
-    "longitude": 36.5668
-  }
-}
-\`\`\`
-
-#### 4️⃣ Real Estate - Commercial Shop / Showroom / Apartment (Rental in Lira)
-\`\`\`json
-{
-  "title": "Commercial Shop / Showroom for Rent",
-  "description": "Wide glass facade in a prime commercial location.",
-  "listingType": "rental",
-  "categoryId": "bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550",
-  "price": {
-    "Currency": "lira",
-    "Value": 6000000
-  },
-  "realEstateDetail": {
-    "subCategoryId": "c3d4e5f6-a7b8-9012-cdef-123456789012",
-    "ownershipId": "d4e5f6a7-b8c9-0123-def1-234567890123",
-    "areaResidential": 90,
-    "floorNumber": 1,
-    "governorateId": 1,
-    "districtId": 101,
-    "villageId": 10101,
-    "street": "Al-Nasr Street",
-    "landmark": "Opposite Bemo Bank"
-  }
-}
-\`\`\`
-
-#### 5️⃣ Real Estate - Villa / Independent House
-\`\`\`json
-{
-  "title": "Independent 2-Floor Villa with Garden",
-  "description": "Modern build with private garage and surrounding garden.",
-  "listingType": "buy",
-  "categoryId": "bf2d63dd-4a34-4cb4-a70d-8bbcd1c1c550",
-  "price": {
-    "Currency": "Dollar",
-    "Value": 180000
-  },
-  "realEstateDetail": {
-    "subCategoryId": "c3d4e5f6-a7b8-9012-cdef-123456789012",
-    "ownershipId": "d4e5f6a7-b8c9-0123-def1-234567890123",
-    "areaLand": 600,
-    "areaResidential": 320,
-    "totalFloors": 2,
-    "rooms": 6,
-    "governorateId": 1,
-    "districtId": 101,
-    "villageId": 10101,
-    "landmark": "Old Al-Qurayya Road"
-  }
-}
-\`\`\`
-`,
+    description: `Send request as **multipart/form-data**:`,
   })
   @ApiBody({
     schema: {
@@ -315,39 +178,8 @@ export class ListingController {
       properties: {
         data: {
           type: 'string',
-          description: 'Stringified JSON of CreateListingDto. Copy any example from the description above.',
-          example: JSON.stringify(
-            {
-              title: '2018 Kia Cerato',
-              description: 'Personal use with regular maintenance history.',
-              listingType: 'buy',
-              categoryId: '21e3b52f-4bd8-493b-a73c-2b4c6815c79a',
-              price: {
-                Currency: 'Dollar',
-                Value: 12500,
-              },
-              carDetail: {
-                company: 'Kia',
-                model: 'Cerato',
-                brandId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-                modelId: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
-                bodyType: 'sedan',
-                year: 2018,
-                odometer: 120000,
-                registrationType: 'old',
-                transmission: 'automatic',
-                fuelType: 'gasoline',
-                mechanicalCondition: 'used_parts',
-                usedPartsDetails: 'Replaced engine in 2023, new front shock absorbers',
-                governorateId: 1,
-                districtId: 101,
-                villageId: 10101,
-                landmark: 'Near Al-Bassel Roundabout',
-              },
-            },
-            null,
-            2,
-          ),
+          description:
+            'Stringified JSON of CreateListingDto. Copy any example from the description above.',
         },
         images: {
           type: 'array',
@@ -400,37 +232,68 @@ export class ListingController {
   })
   async createListing(
     @CurrentUser() user: JwtPayload,
-    @Body('data') dataString: string, 
-    @UploadedFiles() files: Express.Multer.File[], 
-    @Req() req: any,
+    @Body('data') dataString: string,
+    @UploadedFiles() uploadedFiles: Express.Multer.File[] | undefined,
+    @Req() req: Request,
   ) {
-    let dto: CreateListingDto;
-    try {
-      dto = JSON.parse(dataString);
-    } catch (error) {
+    if (typeof dataString !== 'string' || dataString.trim().length === 0) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,
         message: 'Invalid JSON format in "data" field',
       });
     }
 
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(dataString);
+    } catch {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid JSON format in "data" field',
+      });
+    }
+
+    if (
+      parsed === null ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed)
+    ) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid JSON object in "data" field',
+      });
+    }
+
+    const dto = plainToInstance(CreateListingDto, parsed);
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+
+    if (errors.length > 0) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: this.flattenValidationErrors(errors),
+      });
+    }
+
+    const files = uploadedFiles ?? [];
     const result = await this.listingService.createListingWithImages(
       user.sub,
       dto,
       files,
     );
 
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const ip = getClientIp(req);
     this.logger.log(
-      `➕ CREATE_LISTING_WITH_IMAGES | User: ${user.sub} | Listing ID: ${result.data.listing.id} | Images: ${files?.length || 0} | IP: ${ip}`,
+      `CREATE_LISTING_WITH_IMAGES | User: ${user.sub} | Listing ID: ${result.data.listing.id} | Images: ${files.length} | IP: ${ip}`,
     );
 
     return result;
   }
 
   @Patch(':id')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update listing' })
   @ApiParam({ name: 'id', format: 'uuid' })
@@ -438,48 +301,45 @@ export class ListingController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateListingDto,
-    @Req() req: any,
+    @Req() req: Request,
   ) {
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const ip = getClientIp(req);
     this.logger.log(
-      `✏️ UPDATE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
+      `UPDATE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
     );
     return this.listingService.updateListing(id, user.sub, dto);
   }
 
   @Patch(':id/submit')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Resubmit rejected listing' })
   @ApiParam({ name: 'id', format: 'uuid' })
   async submitListing(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
-    @Req() req: any,
+    @Req() req: Request,
   ) {
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const ip = getClientIp(req);
     this.logger.log(
-      `🔄 SUBMIT_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
+      `SUBMIT_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
     );
     return this.listingService.submitListing(id, user.sub);
   }
 
   @Delete(':id')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete listing' })
   @ApiParam({ name: 'id', format: 'uuid' })
   async deleteListing(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
-    @Req() req: any,
+    @Req() req: Request,
   ) {
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const ip = getClientIp(req);
     this.logger.warn(
-      `🗑️ DELETE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
+      `DELETE_LISTING | User: ${user.sub} | Listing ID: ${id} | IP: ${ip}`,
     );
     return this.listingService.deleteListing(id, user.sub);
   }

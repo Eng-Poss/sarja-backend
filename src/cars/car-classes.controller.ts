@@ -11,9 +11,17 @@ export class CarClassesController {
     schema: {
       type: 'object',
       example: {
-        data: ['sedan', 'suv', 'hatchback', 'coupe', 'pickup', 'van', 'convertible']
-      }
-    }
+        data: [
+          'sedan',
+          'suv',
+          'hatchback',
+          'coupe',
+          'pickup',
+          'van',
+          'convertible',
+        ],
+      },
+    },
   })
   getAll() {
     return { data: Object.values(CarClass) };

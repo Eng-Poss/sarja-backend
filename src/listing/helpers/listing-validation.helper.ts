@@ -15,9 +15,7 @@ export class ListingValidationHelper {
 
   public async validateUser(userId: string) {
     const user = await this.prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
+      where: { id: userId },
     });
     if (!user) {
       throw new NotFoundException({
@@ -33,6 +31,7 @@ export class ListingValidationHelper {
     }
     return user;
   }
+
   public validateDetailType(dto: CreateListingDto): CategoryType {
     const hasCar = !!dto.carDetail;
     const hasRealEstate = !!dto.realEstateDetail;
@@ -60,28 +59,19 @@ export class ListingValidationHelper {
       });
     }
 
-    const curr = dto.price.Currency || (dto.price as any).currency;
-    const val =
-      dto.price.Value !== undefined
-        ? dto.price.Value
-        : (dto.price as any).value;
+    const rawPrice = dto.price as unknown as Record<string, unknown>;
+    const curr = rawPrice.Currency ?? rawPrice.currency;
+    const val = rawPrice.Value !== undefined ? rawPrice.Value : rawPrice.value;
 
-    if (!curr) {
+    if (typeof curr !== 'string' || curr.trim().length === 0) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,
         message: 'Price Currency is required',
       });
     }
 
-    const validCurrencies = [
-      'Dollar',
-      'dollar',
-      'lira',
-      'Lira',
-      'USD',
-      'SYP',
-    ];
-    if (!validCurrencies.includes(String(curr).trim())) {
+    const validCurrencies = ['Dollar', 'dollar', 'lira', 'Lira', 'USD', 'SYP'];
+    if (!validCurrencies.includes(curr.trim())) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,
         message: 'Price Currency must be Dollar or lira',
@@ -91,7 +81,7 @@ export class ListingValidationHelper {
     if (
       val === undefined ||
       val === null ||
-      isNaN(Number(val)) ||
+      Number.isNaN(Number(val)) ||
       Number(val) < 0
     ) {
       throw new BadRequestException({
@@ -100,14 +90,13 @@ export class ListingValidationHelper {
       });
     }
   }
+
   public async validateCategory(
     categoryId: string,
     detailType: CategoryType,
   ): Promise<Category> {
     const category = await this.prisma.category.findUnique({
-      where: {
-        id: categoryId,
-      },
+      where: { id: categoryId },
     });
     if (!category) {
       throw new NotFoundException({
@@ -123,18 +112,15 @@ export class ListingValidationHelper {
     }
     return category;
   }
+
   public async validateSubCategory(category: Category, subCategoryId?: string) {
     if (!subCategoryId) {
       return;
     }
 
     const subCategory = await this.prisma.category.findUnique({
-      where: {
-        id: subCategoryId,
-      },
-      include: {
-        parent: true, 
-      },
+      where: { id: subCategoryId },
+      include: { parent: true },
     });
 
     if (!subCategory) {
@@ -145,7 +131,6 @@ export class ListingValidationHelper {
     }
 
     const isDirectChild = subCategory.parentId === category.id;
-
     const isGrandChild =
       subCategory.parent && subCategory.parent.parentId === category.id;
 
@@ -158,6 +143,7 @@ export class ListingValidationHelper {
 
     return subCategory;
   }
+
   public validateListingStatus(
     currentStatus: ListingStatus,
     expectedStatus: ListingStatus,
@@ -169,6 +155,7 @@ export class ListingValidationHelper {
       });
     }
   }
+
   public validateEditableStatus(status: ListingStatus): void {
     const editableStatuses: ListingStatus[] = [
       ListingStatus.approved,
@@ -206,9 +193,7 @@ export class ListingValidationHelper {
     }
 
     const ownership = await this.prisma.ownershipStatus.findUnique({
-      where: {
-        id: ownershipId,
-      },
+      where: { id: ownershipId },
     });
 
     if (!ownership) {
@@ -220,6 +205,7 @@ export class ListingValidationHelper {
 
     return ownership;
   }
+
   public async validateCarBrandAndModel(brandId?: string, modelId?: string) {
     if (brandId) {
       const brand = await this.prisma.carBrand.findUnique({
@@ -249,6 +235,7 @@ export class ListingValidationHelper {
       });
     }
   }
+
   public async validateLocation(
     governorateId?: number,
     districtId?: number,

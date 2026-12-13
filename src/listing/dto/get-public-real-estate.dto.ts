@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsInt,
   Min,
+  Max,
   IsBooleanString,
   IsUUID,
 } from 'class-validator';
@@ -26,6 +27,7 @@ export class GetPublicRealEstateDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 10;
 
   @ApiPropertyOptional({ enum: ListingType })
@@ -51,11 +53,12 @@ export class GetPublicRealEstateDto {
     description: 'Filter by Currency (Dollar or lira)',
   })
   @IsOptional()
-  @Transform(({ value, obj }) => normalizeCurrencyInput(value, obj?.Currency))
+  @Transform(
+    ({ value, obj }: { value: unknown; obj: Record<string, unknown> }) =>
+      normalizeCurrencyInput(value, obj?.Currency),
+  )
   @IsEnum(Currency, { message: 'Currency must be either Dollar or lira' })
   currency?: Currency;
-
-
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -102,14 +105,20 @@ export class GetPublicRealEstateDto {
   @Min(1)
   rooms?: number;
 
-  @ApiPropertyOptional({ example: 2, description: 'Floor number (for apartments/offices/shops)' })
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Floor number (for apartments/offices/shops)',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   floorNumber?: number;
 
-  @ApiPropertyOptional({ example: 2, description: 'Total building floors (for houses/villas)' })
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Total building floors (for houses/villas)',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

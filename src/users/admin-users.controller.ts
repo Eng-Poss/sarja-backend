@@ -1,25 +1,24 @@
 import {
+  Body,
   Controller,
-  UseGuards,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
-  Body,
+  UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
-import { UserRole } from '@prisma/client';
-import { Roles } from 'src/auth/decorators/roles.decorator';
-import { UpdateUserStatusDto } from './dto/update-user-status.dto';
-import { UsersService } from './users.service';
 import {
-  ApiTags,
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+import { Roles } from 'src/auth/decorators/roles.decorator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { UpdateUserStatusDto } from './dto/update-user-status.dto';
+import { UsersService } from './users.service';
 
 @ApiTags('Admin Users')
 @ApiBearerAuth('access-token')
@@ -54,6 +53,7 @@ import { RolesGuard } from 'src/auth/guards/roles.guard';
 })
 export class AdminUsersController {
   constructor(private readonly usersService: UsersService) {}
+
   @Get()
   @ApiOperation({
     summary: 'Get all users',
@@ -87,6 +87,7 @@ export class AdminUsersController {
   getAllUsers() {
     return this.usersService.getAllUsers();
   }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Get user by id',
@@ -131,6 +132,7 @@ export class AdminUsersController {
   getUserById(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.getUserById(id);
   }
+
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update user status',

@@ -1,19 +1,18 @@
 import {
+  Body,
   Controller,
   Delete,
-  Body,
-  Patch,
+  Logger,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
+  Req,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
-  Req,
-  Logger,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -23,23 +22,28 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { ImagesService } from './images.service';
+import type { Request } from 'express';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import type { JwtPayload } from 'src/auth/types/jwt-payload.type';
+import { RateLimit } from 'src/common/guards/rate-limit.guard';
+import { getClientIp } from 'src/common/utils/request.util';
 import { multerConfig } from './config/multer.config';
-import { UploadImagesResponseDto } from './dto/upload-images-response.dto';
 import { DeleteImageResponseDto } from './dto/delete-image-response.dto';
 import { ReplaceImagesDto } from './dto/update-image-order.dto';
+import { UploadImagesResponseDto } from './dto/upload-images-response.dto';
+import { ImagesService } from './images.service';
 
 @ApiTags('Images')
 @ApiBearerAuth('access-token')
 @Controller('listings/:listingId/images')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(JwtAuthGuard)
 export class ImagesController {
   private readonly logger = new Logger(ImagesController.name);
   constructor(private readonly imagesService: ImagesService) {}
 
   @Post()
+  @RateLimit({ limit: 20, windowSeconds: 60 })
   @ApiOperation({
     summary: 'Upload listing images',
     description: 'Upload up to 20 images for a listing',
@@ -105,26 +109,22 @@ export class ImagesController {
   })
   @UseInterceptors(FilesInterceptor('images', 20, multerConfig))
   uploadImages(
-    @Param('listingId', ParseUUIDPipe)
-    listingId: string,
-
-    @CurrentUser()
-    user: JwtPayload,
-
-    @UploadedFiles()
-    files: Express.Multer.File[],
-    @Req() req: any,
+    @Param('listingId', ParseUUIDPipe) listingId: string,
+    @CurrentUser() user: JwtPayload,
+    @UploadedFiles() uploadedFiles: Express.Multer.File[] | undefined,
+    @Req() req: Request,
   ) {
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const files = uploadedFiles ?? [];
+    const ip = getClientIp(req);
     this.logger.log(
-      `📸 UPLOAD_IMAGES | User: ${user.sub} | Listing: ${listingId} | Count: ${files.length} | IP: ${ip}`,
+      `UPLOAD_IMAGES | User: ${user.sub} | Listing: ${listingId} | Count: ${files.length} | IP: ${ip}`,
     );
 
     return this.imagesService.uploadImages(listingId, user.sub, files);
   }
 
   @Patch()
+  @RateLimit({ limit: 20, windowSeconds: 60 })
   @UseInterceptors(FilesInterceptor('images', 20, multerConfig))
   @ApiOperation({
     summary: 'Replace selected listing images',
@@ -178,23 +178,16 @@ export class ImagesController {
     },
   })
   replaceImages(
-    @Param('listingId', ParseUUIDPipe)
-    listingId: string,
-
-    @CurrentUser()
-    user: JwtPayload,
-
-    @Body()
-    dto: ReplaceImagesDto,
-
-    @UploadedFiles()
-    files: Express.Multer.File[],
-    @Req() req: any,
+    @Param('listingId', ParseUUIDPipe) listingId: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: ReplaceImagesDto,
+    @UploadedFiles() uploadedFiles: Express.Multer.File[] | undefined,
+    @Req() req: Request,
   ) {
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const files = uploadedFiles ?? [];
+    const ip = getClientIp(req);
     this.logger.log(
-      `🔄 REPLACE_IMAGES | User: ${user.sub} | Listing: ${listingId} | Count: ${files.length} | IP: ${ip}`,
+      `REPLACE_IMAGES | User: ${user.sub} | Listing: ${listingId} | Count: ${files.length} | IP: ${ip}`,
     );
 
     return this.imagesService.replaceImages(
@@ -243,19 +236,16 @@ export class ImagesController {
     },
   })
   deleteImage(
-    @Param('imageId', ParseUUIDPipe)
-    imageId: string,
-
-    @CurrentUser()
-    user: JwtPayload,
-    @Req() req: any,
+    @Param('listingId', ParseUUIDPipe) listingId: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
   ) {
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const ip = getClientIp(req);
     this.logger.warn(
-      `🗑️ DELETE_IMAGE | User: ${user.sub} | Image: ${imageId} | IP: ${ip}`,
+      `DELETE_IMAGE | User: ${user.sub} | Listing: ${listingId} | Image: ${imageId} | IP: ${ip}`,
     );
 
-    return this.imagesService.deleteImage(imageId, user.sub);
+    return this.imagesService.deleteImage(listingId, imageId, user.sub);
   }
 }

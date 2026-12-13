@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
@@ -11,12 +12,16 @@ import { OwnershipStatusModule } from './ownership-status/ownership-status.modul
 import { LoyaltyModule } from './modules/loyalty/loyalty.module';
 import { CarsModule } from './cars/cars.module';
 import { LocationsModule } from './locations/locations.module';
+import { StorageModule } from './storage/storage.module';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
     PrismaModule,
+    StorageModule,
     UsersModule,
     AuthModule,
     ListingModule,
@@ -26,7 +31,13 @@ import { LocationsModule } from './locations/locations.module';
     OwnershipStatusModule,
     LoyaltyModule,
     CarsModule,
-    LocationsModule
+    LocationsModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
+    },
   ],
 })
 export class AppModule {}

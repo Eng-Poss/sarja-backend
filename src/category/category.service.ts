@@ -4,11 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Category, CategoryLevel, CategoryType } from '@prisma/client';
+import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
-import { CategoryLevel, CategoryType } from '@prisma/client';
-import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+
+type CategoryTreeNode = Category & { children: CategoryTreeNode[] };
 
 @Injectable()
 export class CategoryService {
@@ -19,14 +21,11 @@ export class CategoryService {
     let type: CategoryType;
 
     if (!dto.parentId) {
-      // main category
       level = CategoryLevel.main;
       type = dto.type;
     } else {
       const parent = await this.prisma.category.findUnique({
-        where: {
-          id: dto.parentId,
-        },
+        where: { id: dto.parentId },
       });
 
       if (!parent) {
@@ -52,9 +51,9 @@ export class CategoryService {
             code: ErrorCode.CATEGORY_DEPTH_LIMIT_EXCEEDED,
             message: 'Maximum category depth reached',
           });
-          break;
       }
     }
+
     const existingCategory = await this.prisma.category.findFirst({
       where: {
         parentId: dto.parentId ?? null,
@@ -78,17 +77,13 @@ export class CategoryService {
     });
     return {
       message: 'Category created successfully',
-      data: {
-        category,
-      },
+      data: { category },
     };
   }
 
   async updateCategory(id: string, dto: UpdateCategoryDto) {
     const category = await this.prisma.category.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
     });
     if (!category) {
       throw new NotFoundException({
@@ -100,9 +95,7 @@ export class CategoryService {
       where: {
         parentId: category.parentId,
         name: dto.name,
-        NOT: {
-          id,
-        },
+        NOT: { id },
       },
     });
     if (existingCategory) {
@@ -112,55 +105,40 @@ export class CategoryService {
       });
     }
     const update = await this.prisma.category.update({
-      where: {
-        id,
-      },
-      data: {
-        name: dto.name,
-      },
+      where: { id },
+      data: { name: dto.name },
     });
     return {
       message: 'Category updated successfully',
-      data: {
-        category: update,
-      },
+      data: { category: update },
     };
   }
+
   async getAllCategories() {
-    // 1. جلب كل التصنيفات مرتبة
     const categories = await this.prisma.category.findMany({
-      orderBy: [
-        { type: 'asc' },
-        { level: 'asc' },
-        { name: 'asc' },
-      ],
+      orderBy: [{ type: 'asc' }, { level: 'asc' }, { name: 'asc' }],
     });
 
-    // 2. دالة مساعدة لتحويل القائمة المسطحة إلى شجرة هرمية (Nested Tree)
-    const buildTree = (parentId: string | null) => {
+    const buildTree = (parentId: string | null): CategoryTreeNode[] => {
       return categories
         .filter((cat) => cat.parentId === parentId)
         .map((cat) => ({
           ...cat,
-          children: buildTree(cat.id), // هنا يتم ربط الأبناء بالآباء تلقائياً
+          children: buildTree(cat.id),
         }));
     };
 
-    // 3. بناء الشجرة بدءاً من الجذر (parentId = null)
     const hierarchicalTree = buildTree(null);
 
     return {
       message: 'Categories retrieved successfully in hierarchical tree format',
-      data: {
-        categories: hierarchicalTree,
-      },
+      data: { categories: hierarchicalTree },
     };
   }
+
   async getCategoryById(id: string) {
     const category = await this.prisma.category.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
     });
     if (!category) {
       throw new NotFoundException({
@@ -170,21 +148,21 @@ export class CategoryService {
     }
     return {
       message: 'Category retrieved successfully',
-      data: {
-        category,
-      },
+      data: { category },
     };
   }
 
   async deleteCategory(id: string) {
     const category = await this.prisma.category.findUnique({
-      where: {
-        id,
-      },
+      where: { id },
       include: {
-        children: true,
-        listings: true,
-        realEstateDetails: true,
+        _count: {
+          select: {
+            children: true,
+            listings: true,
+            realEstateDetails: true,
+          },
+        },
       },
     });
     if (!category) {
@@ -193,28 +171,26 @@ export class CategoryService {
         message: 'Category not found',
       });
     }
-    if (category.children.length > 0) {
+    if (category._count.children > 0) {
       throw new ConflictException({
         code: ErrorCode.CATEGORY_HAS_CHILDREN,
         message: 'Cannot delete category with child categories',
       });
     }
-    if (category.listings.length > 0) {
+    if (category._count.listings > 0) {
       throw new ConflictException({
         code: ErrorCode.CATEGORY_IN_USE,
         message: 'Category is used by listings',
       });
     }
-    if (category.realEstateDetails.length > 0) {
+    if (category._count.realEstateDetails > 0) {
       throw new ConflictException({
         code: ErrorCode.CATEGORY_IN_USE,
         message: 'Category is used by real estate details',
       });
     }
     await this.prisma.category.delete({
-      where: {
-        id,
-      },
+      where: { id },
     });
     return {
       message: 'Category deleted successfully',

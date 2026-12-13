@@ -6,7 +6,7 @@ import { ReviewValidationHelper } from './helpers/review-validation.helper';
 import { AdminReviewsController } from './admin-reviews.controller';
 
 @Module({
-  controllers: [ReviewsController,AdminReviewsController],
+  controllers: [ReviewsController, AdminReviewsController],
 
   providers: [ReviewsService, ReviewValidationHelper],
 

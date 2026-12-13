@@ -1,40 +1,125 @@
-import { Category, CategoryType, Currency, Listing, ListingStatus, Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  Category,
+  CategoryType,
+  Currency,
+  Listing,
+  ListingStatus,
+  Prisma,
+} from '@prisma/client';
+import { ErrorCode } from 'src/common/errors/error-codes.enum';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateListingDto } from '../dto/create-listing.dto';
-import { UpdateListingDto } from '../dto/update-listing.dto';
-import { Injectable } from '@nestjs/common';
 import { SupabaseStorageService } from 'src/storage/supabase-storage.service';
+import { CreateCarDetailDto } from '../dto/create-car-detail.dto';
+import { CreateListingDto } from '../dto/create-listing.dto';
+import { CreateRealEstateDetailDto } from '../dto/create-real-estate-detail.dto';
+import { UpdateListingDto } from '../dto/update-listing.dto';
 
 @Injectable()
 export class ListingTransactionHelper {
+  private readonly logger = new Logger(ListingTransactionHelper.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storageService: SupabaseStorageService,
   ) {}
 
+  private extractPrice(price: unknown): {
+    currency?: Currency;
+    value?: number;
+  } {
+    if (!price || typeof price !== 'object') {
+      return {};
+    }
+    const raw = price as Record<string, unknown>;
+    const rawCurrency = raw.Currency ?? raw.currency;
+    const rawValue = raw.Value !== undefined ? raw.Value : raw.value;
+
+    let currency: Currency | undefined;
+    if (typeof rawCurrency === 'string' && rawCurrency.trim().length > 0) {
+      const lower = rawCurrency.trim().toLowerCase();
+      currency =
+        lower === 'lira' || lower === 'syp' ? Currency.lira : Currency.Dollar;
+    }
+
+    const value =
+      rawValue !== undefined && rawValue !== null
+        ? Number(rawValue)
+        : undefined;
+
+    return { currency, value };
+  }
+
+  private pickCarDetailFields(
+    car: Partial<CreateCarDetailDto>,
+  ): Omit<Prisma.CarDetailUncheckedUpdateInput, 'id' | 'listingId'> {
+    return {
+      ...(car.company !== undefined && { company: car.company }),
+      ...(car.model !== undefined && { model: car.model }),
+      ...(car.brandId !== undefined && { brandId: car.brandId }),
+      ...(car.modelId !== undefined && { modelId: car.modelId }),
+      ...(car.bodyType !== undefined && { bodyType: car.bodyType }),
+      ...(car.year !== undefined && { year: car.year }),
+      ...(car.odometer !== undefined && { odometer: car.odometer }),
+      ...(car.transmission !== undefined && { transmission: car.transmission }),
+      ...(car.mechanicalCondition !== undefined && {
+        mechanicalCondition: car.mechanicalCondition,
+      }),
+      ...(car.usedPartsDetails !== undefined && {
+        usedPartsDetails: car.usedPartsDetails,
+      }),
+      ...(car.carClass !== undefined && { carClass: car.carClass }),
+      ...(car.registrationType !== undefined && {
+        registrationType: car.registrationType,
+      }),
+      ...(car.fuelType !== undefined && { fuelType: car.fuelType }),
+      ...(car.governorateId !== undefined && {
+        governorateId: car.governorateId,
+      }),
+      ...(car.districtId !== undefined && { districtId: car.districtId }),
+      ...(car.villageId !== undefined && { villageId: car.villageId }),
+      ...(car.street !== undefined && { street: car.street }),
+      ...(car.landmark !== undefined && { landmark: car.landmark }),
+    };
+  }
+
+  private pickRealEstateDetailFields(
+    re: Partial<CreateRealEstateDetailDto>,
+  ): Omit<Prisma.RealEstateDetailUncheckedUpdateInput, 'id' | 'listingId'> {
+    return {
+      ...(re.subCategoryId !== undefined && {
+        subCategoryId: re.subCategoryId,
+      }),
+      ...(re.ownershipId !== undefined && { ownershipId: re.ownershipId }),
+      ...(re.areaLand !== undefined && { areaLand: re.areaLand }),
+      ...(re.areaResidential !== undefined && {
+        areaResidential: re.areaResidential,
+      }),
+      ...(re.floorNumber !== undefined && { floorNumber: re.floorNumber }),
+      ...(re.totalFloors !== undefined && { totalFloors: re.totalFloors }),
+      ...(re.rooms !== undefined && { rooms: re.rooms }),
+      ...(re.governorateId !== undefined && {
+        governorateId: re.governorateId,
+      }),
+      ...(re.districtId !== undefined && { districtId: re.districtId }),
+      ...(re.villageId !== undefined && { villageId: re.villageId }),
+      ...(re.street !== undefined && { street: re.street }),
+      ...(re.landmark !== undefined && { landmark: re.landmark }),
+      ...(re.latitude !== undefined && { latitude: re.latitude }),
+      ...(re.longitude !== undefined && { longitude: re.longitude }),
+    };
+  }
+
   public async createListingTransaction(
     userId: string,
     dto: CreateListingDto,
-    category: Category,
+    _category: Category,
     detailType: CategoryType,
+    uploadedImageUrls: string[] = [],
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const rawPriceValue =
-        dto.price?.Value !== undefined
-          ? dto.price.Value
-          : (dto.price as any)?.value;
-      const priceValue =
-        rawPriceValue !== undefined ? Number(rawPriceValue) : 0;
-
-      let currency: Currency = Currency.Dollar;
-      const rawCurrency = dto.price?.Currency || (dto.price as any)?.currency;
-      if (rawCurrency) {
-        const lower = String(rawCurrency).trim().toLowerCase();
-        currency =
-          lower === 'lira' || lower === 'syp'
-            ? Currency.lira
-            : Currency.Dollar;
-      }
+      const { currency, value } = this.extractPrice(dto.price);
+      const priceValue = value ?? 0;
 
       const listing = await tx.listing.create({
         data: {
@@ -42,44 +127,83 @@ export class ListingTransactionHelper {
           title: dto.title,
           description: dto.description,
           priceValue,
-          currency,
-          categoryId: dto.categoryId, 
+          currency: currency ?? Currency.Dollar,
+          categoryId: dto.categoryId,
           listingType: dto.listingType,
         },
       });
-      if (detailType === CategoryType.car) {
-        const { parts, ...carDetailData } = dto.carDetail!;
 
-        await tx.carDetail.create({
+      if (detailType === CategoryType.car && dto.carDetail) {
+        const carDetail = dto.carDetail;
+        const createdCar = await tx.carDetail.create({
           data: {
             listingId: listing.id,
-            ...carDetailData, 
+            company: carDetail.company,
+            model: carDetail.model,
+            brandId: carDetail.brandId,
+            modelId: carDetail.modelId,
+            bodyType: carDetail.bodyType,
+            year: carDetail.year,
+            odometer: carDetail.odometer,
+            transmission: carDetail.transmission,
+            mechanicalCondition: carDetail.mechanicalCondition,
+            usedPartsDetails: carDetail.usedPartsDetails,
+            carClass: carDetail.carClass,
+            registrationType: carDetail.registrationType,
+            fuelType: carDetail.fuelType,
+            governorateId: carDetail.governorateId,
+            districtId: carDetail.districtId,
+            villageId: carDetail.villageId,
+            street: carDetail.street,
+            landmark: carDetail.landmark,
           },
         });
-      }
-      if (detailType === CategoryType.real_estate) {
-        const realEstateDetail = dto.realEstateDetail!;
 
+        if (carDetail.parts && carDetail.parts.length > 0) {
+          await tx.carPart.createMany({
+            data: carDetail.parts.map((part) => ({
+              carDetailId: createdCar.id,
+              partName: part.partName,
+              condition: part.condition,
+              notes: part.notes,
+            })),
+          });
+        }
+      }
+
+      if (detailType === CategoryType.real_estate && dto.realEstateDetail) {
+        const re = dto.realEstateDetail;
         await tx.realEstateDetail.create({
           data: {
             listingId: listing.id,
-            subCategoryId: realEstateDetail.subCategoryId, 
-            ownershipId: realEstateDetail.ownershipId,
-            areaLand: realEstateDetail.areaLand,
-            areaResidential: realEstateDetail.areaResidential, 
-            floorNumber: realEstateDetail.floorNumber,   
-            totalFloors: realEstateDetail.totalFloors, 
-            rooms: realEstateDetail.rooms,
-            governorateId: realEstateDetail.governorateId,
-            districtId: realEstateDetail.districtId,
-            villageId: realEstateDetail.villageId,
-            street: realEstateDetail.street,
-            landmark: realEstateDetail.landmark,
-            latitude: realEstateDetail.latitude,
-            longitude: realEstateDetail.longitude,
+            subCategoryId: re.subCategoryId,
+            ownershipId: re.ownershipId,
+            areaLand: re.areaLand,
+            areaResidential: re.areaResidential,
+            floorNumber: re.floorNumber,
+            totalFloors: re.totalFloors,
+            rooms: re.rooms,
+            governorateId: re.governorateId,
+            districtId: re.districtId,
+            villageId: re.villageId,
+            street: re.street,
+            landmark: re.landmark,
+            latitude: re.latitude,
+            longitude: re.longitude,
           },
         });
       }
+
+      if (uploadedImageUrls.length > 0) {
+        await tx.listingImage.createMany({
+          data: uploadedImageUrls.map((imageUrl, index) => ({
+            listingId: listing.id,
+            imageUrl,
+            orderIndex: index,
+          })),
+        });
+      }
+
       return {
         message: 'Listing created successfully',
         data: {
@@ -103,84 +227,91 @@ export class ListingTransactionHelper {
     dto: UpdateListingDto,
     category: Category | null,
     detailType: CategoryType | null,
-    forcePending: boolean = true,
+    forcePending = true,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const updateData: Prisma.ListingUncheckedUpdateInput = {
-        title: dto.title,
-        description: dto.description,
-        listingType: dto.listingType,
-        categoryId: category?.id,
+        ...(dto.title !== undefined && { title: dto.title }),
+        ...(dto.description !== undefined && { description: dto.description }),
+        ...(dto.listingType !== undefined && { listingType: dto.listingType }),
+        ...(category?.id !== undefined && { categoryId: category.id }),
         status: forcePending ? ListingStatus.pending : listing.status,
       };
 
       if (dto.price) {
-        const rawCurrency = dto.price.Currency || (dto.price as any).currency;
-        const rawValue =
-          dto.price.Value !== undefined
-            ? dto.price.Value
-            : (dto.price as any).value;
-
-        if (rawCurrency) {
-          const lower = String(rawCurrency).trim().toLowerCase();
-          updateData.currency =
-            lower === 'lira' || lower === 'syp'
-              ? Currency.lira
-              : Currency.Dollar;
+        const { currency, value } = this.extractPrice(dto.price);
+        if (currency !== undefined) {
+          updateData.currency = currency;
         }
+        if (value !== undefined) {
+          updateData.priceValue = value;
+        }
+      }
 
       const updatedListing = await tx.listing.update({
-        where: {
-          id: listing.id,
-        },
+        where: { id: listing.id },
         data: updateData,
       });
 
-      // =========================
-      // Car Detail
-      // =========================
-
       if (detailType === CategoryType.car && dto.carDetail) {
-        const { parts, ...carDetailData } = dto.carDetail;
-
-        await tx.carDetail.update({
-          where: {
-            listingId: listing.id,
-          },
-          data: carDetailData,
+        const existingCar = await tx.carDetail.findUnique({
+          where: { listingId: listing.id },
+          select: { id: true },
         });
-
-        if (parts) {
-          const car = await tx.carDetail.findUnique({
-            where: {
-              listingId: listing.id,
-            },
-            select: {
-              id: true,
-            },
+        if (!existingCar) {
+          throw new BadRequestException({
+            code: ErrorCode.INVALID_LISTING_DETAILS,
+            message: 'Cannot update car details for a non-car listing',
           });
+        }
 
-          if (car) {
-            await tx.carPart.deleteMany({
-              where: {
-                carDetailId: car.id,
-              },
+        const { parts, ...carRest } = dto.carDetail;
+        const carData = this.pickCarDetailFields(carRest);
+
+        if (Object.keys(carData).length > 0) {
+          await tx.carDetail.update({
+            where: { listingId: listing.id },
+            data: carData,
+          });
+        }
+
+        if (parts !== undefined) {
+          await tx.carPart.deleteMany({
+            where: { carDetailId: existingCar.id },
+          });
+          if (parts.length > 0) {
+            await tx.carPart.createMany({
+              data: parts.map((part) => ({
+                carDetailId: existingCar.id,
+                partName: part.partName,
+                condition: part.condition,
+                notes: part.notes,
+              })),
             });
           }
         }
       }
 
-      // =========================
-      // Real Estate Detail
-      // =========================
-
       if (detailType === CategoryType.real_estate && dto.realEstateDetail) {
-        await tx.realEstateDetail.update({
-          where: {
-            listingId: listing.id,
-          },
-          data: dto.realEstateDetail,
+        const existingRe = await tx.realEstateDetail.findUnique({
+          where: { listingId: listing.id },
+          select: { id: true },
         });
+        if (!existingRe) {
+          throw new BadRequestException({
+            code: ErrorCode.INVALID_LISTING_DETAILS,
+            message:
+              'Cannot update real estate details for a non-real-estate listing',
+          });
+        }
+
+        const reData = this.pickRealEstateDetailFields(dto.realEstateDetail);
+        if (Object.keys(reData).length > 0) {
+          await tx.realEstateDetail.update({
+            where: { listingId: listing.id },
+            data: reData,
+          });
+        }
       }
 
       return {
@@ -202,10 +333,9 @@ export class ListingTransactionHelper {
           },
         },
       };
-    }
+    });
   }
-  ); 
-  }
+
   async deleteListingTransaction(listing: Listing) {
     const images = await this.prisma.listingImage.findMany({
       where: { listingId: listing.id },
@@ -214,11 +344,10 @@ export class ListingTransactionHelper {
     const imageUrls = images.map((img) => img.imageUrl);
 
     await this.prisma.$transaction(async (tx) => {
-
       await tx.review.deleteMany({
         where: { listingId: listing.id },
       });
-      // حذف قطع السيارة
+
       const carDetail = await tx.carDetail.findUnique({
         where: { listingId: listing.id },
         select: { id: true },
@@ -229,23 +358,22 @@ export class ListingTransactionHelper {
         await tx.carDetail.delete({ where: { listingId: listing.id } });
       }
 
-      // حذف تفاصيل العقار
       await tx.realEstateDetail.deleteMany({
         where: { listingId: listing.id },
       });
 
-      // حذف سجلات الصور من قاعدة البيانات
       await tx.listingImage.deleteMany({ where: { listingId: listing.id } });
 
-      // حذف الإعلان
       await tx.listing.delete({ where: { id: listing.id } });
     });
 
     if (imageUrls.length > 0) {
-      Promise.all(
+      await Promise.allSettled(
         imageUrls.map((url) =>
-          this.storageService.deleteImage(url).catch((err) => {
-            console.error(`فشل حذف الصورة من Supabase: ${url}`, err);
+          this.storageService.deleteImage(url).catch((err: unknown) => {
+            this.logger.warn(
+              `Failed to delete image from Supabase: ${url} | ${err instanceof Error ? err.message : String(err)}`,
+            );
           }),
         ),
       );

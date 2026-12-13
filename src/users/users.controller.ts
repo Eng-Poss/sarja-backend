@@ -1,18 +1,16 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-
-import { UsersService } from './users.service';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import type { JwtPayload } from 'src/auth/types/jwt-payload.type';
-import type { AuthenticatedUser } from 'src/auth/types/authenticated-user.type';
-import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UsersService } from './users.service';
 
 @ApiTags('Users')
 @ApiBearerAuth('access-token')
@@ -33,12 +31,8 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // =====================================================
-  // GET PROFILE
-  // =====================================================
-
   @Get('me')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Get current authenticated user profile',
     description: 'Returns the profile of the currently authenticated user.',
@@ -83,12 +77,8 @@ export class UsersController {
     return this.usersService.getProfile(user.sub);
   }
 
-  // =====================================================
-  // UPDATE PROFILE
-  // =====================================================
-
   @Patch('me')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Update current user profile',
     description: "Updates the authenticated user's profile information.",
@@ -145,12 +135,8 @@ export class UsersController {
     return this.usersService.updateProfile(user.sub, dto);
   }
 
-  // =====================================================
-  // CHANGE PASSWORD
-  // =====================================================
-
   @Patch('change-password')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Change current user password',
     description: 'Changes the password of the authenticated user.',

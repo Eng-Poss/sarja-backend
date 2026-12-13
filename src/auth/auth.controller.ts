@@ -1,28 +1,37 @@
 import {
   Body,
   Controller,
-  Post,
-  Logger,
-  Req,
-  Get,
-  UseGuards,
   Delete,
+  Get,
+  Logger,
+  Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { AuthService } from './auth.service';
-import { RegisterDto } from './dto/Register.dto';
-import { LoginDto } from './dto/Login.dto';
-import { ApiOperation, ApiResponse, ApiTags, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import type { Request } from 'express';
+import { RateLimit } from 'src/common/guards/rate-limit.guard';
+import { getClientIp, getUserAgent } from 'src/common/utils/request.util';
+import { AuthService } from './auth.service';
+import { CurrentUser } from './decorators/current-user.decorator';
 import { Roles } from './decorators/roles.decorator';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { DeleteAccountDto } from './dto/delete-account.dto';
-import { RolesGuard } from './guards/roles.guard';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { LoginDto } from './dto/Login.dto';
+import { RegisterDto } from './dto/Register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { VerifyRegistrationCodeDto } from './dto/verify-registration-code.dto';
-import { CurrentUser } from './decorators/current-user.decorator';
+import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -32,6 +41,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('send-register-otp')
+  @RateLimit({ limit: 5, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Step 1: Request registration verification code' })
   @ApiBody({
     schema: {
@@ -63,6 +73,7 @@ export class AuthController {
   }
 
   @Post('verify-registration-code')
+  @RateLimit({ limit: 8, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Step 2: Verify the registration code' })
   @ApiBody({
     schema: {
@@ -97,6 +108,7 @@ export class AuthController {
   }
 
   @Post('resend-register-otp')
+  @RateLimit({ limit: 5, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Resend registration verification code' })
   @ApiBody({
     schema: {
@@ -128,6 +140,7 @@ export class AuthController {
   }
 
   @Post('register')
+  @RateLimit({ limit: 10, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Step 3: Complete registration and create account' })
   @ApiBody({
     schema: {
@@ -174,17 +187,17 @@ export class AuthController {
       },
     },
   })
-  async register(@Body() dto: RegisterDto & { code: string }, @Req() req: any) {
+  async register(@Body() dto: RegisterDto, @Req() req: Request) {
     const result = await this.authService.register(dto);
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
+    const ip = getClientIp(req);
     this.logger.log(
-      `NEW USER REGISTERED | ID: ${result.data.user.id} | Phone: ${dto.phone} | IP: ${ip}`,
+      `NEW USER REGISTERED | ID: ${result.data.user.id} | IP: ${ip}`,
     );
     return result;
   }
 
   @Post('login')
+  @RateLimit({ limit: 10, windowSeconds: 60, includePhone: true })
   @ApiOperation({ summary: 'Login and receive JWT token' })
   @ApiBody({
     schema: { example: { phone: '0999123456', password: 'Password123' } },
@@ -215,12 +228,11 @@ export class AuthController {
       },
     },
   })
-  async login(@Body() dto: LoginDto, @Req() req: any) {
+  async login(@Body() dto: LoginDto, @Req() req: Request) {
     const result = await this.authService.login(dto);
-    const ip = (req.headers['x-forwarded-for'] ||
-      req.socket.remoteAddress) as string;
-    const userAgent = req.headers['user-agent'] || 'Unknown Device';
-    const userId = result.data?.user?.id || 'unknown';
+    const ip = getClientIp(req);
+    const userAgent = getUserAgent(req);
+    const userId = result.data.user.id;
     this.logger.log(
       `LOGIN SUCCESS | User ID: ${userId} | IP: ${ip} | Agent: ${userAgent}`,
     );
@@ -228,6 +240,7 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @RateLimit({ limit: 5, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Request password reset code' })
   @ApiBody({
     schema: {
@@ -257,6 +270,7 @@ export class AuthController {
   }
 
   @Post('verify-reset-code')
+  @RateLimit({ limit: 8, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Verify password reset code' })
   @ApiBody({
     schema: {
@@ -286,6 +300,7 @@ export class AuthController {
   }
 
   @Post('reset-password')
+  @RateLimit({ limit: 5, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Set new password' })
   @ApiBody({
     schema: {
@@ -318,6 +333,7 @@ export class AuthController {
   }
 
   @Post('resend-reset-password-otp')
+  @RateLimit({ limit: 5, windowSeconds: 300, includePhone: true })
   @ApiOperation({ summary: 'Resend password reset code' })
   @ApiBody({
     schema: {
@@ -351,6 +367,7 @@ export class AuthController {
   @Get('admin/dashboard-stats')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.admin)
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get admin dashboard statistics' })
   @ApiResponse({
     status: 200,
@@ -375,6 +392,7 @@ export class AuthController {
 
   @Delete('account')
   @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Permanently delete user account' })
   @ApiBody({
     type: DeleteAccountDto,
@@ -395,8 +413,11 @@ export class AuthController {
     description: 'Unauthorized',
     schema: { example: { statusCode: 401, message: 'Unauthorized' } },
   })
-  async deleteAccount(@Req() req: any, @Body() dto: DeleteAccountDto) {
-    return this.authService.deleteAccount(req.user.sub, dto.password);
+  async deleteAccount(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: DeleteAccountDto,
+  ) {
+    return this.authService.deleteAccount(userId, dto.password);
   }
 
   @Post('logout')

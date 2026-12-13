@@ -1,24 +1,24 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CarClass,
+  FuelType,
+  MechanicalCondition,
   RegistrationType,
   Transmission,
-  MechanicalCondition,
-  FuelType,
-  CarClass
 } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
-  IsString,
-  IsNotEmpty,
-  IsInt,
-  Min,
   IsEnum,
-  Max,
+  IsInt,
+  IsNotEmpty,
   IsOptional,
-  ValidateNested,
+  IsString,
   IsUUID,
+  Max,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 import { CreateCarPartDto } from './create-car-part.dto';
-import { Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateCarDetailDto {
   @ApiProperty({
@@ -36,10 +36,19 @@ export class CreateCarDetailDto {
   @IsString()
   @IsNotEmpty()
   model: string;
-  @IsOptional() @IsUUID() brandId?: string;
-  @IsOptional() @IsUUID() modelId?: string;
-  @IsOptional() @IsEnum(CarClass) bodyType?: CarClass;
-  
+
+  @IsOptional()
+  @IsUUID()
+  brandId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  modelId?: string;
+
+  @IsOptional()
+  @IsEnum(CarClass)
+  bodyType?: CarClass;
+
   @ApiProperty({
     example: 2019,
     description: 'Manufacturing year',
@@ -57,6 +66,7 @@ export class CreateCarDetailDto {
   @IsInt()
   @IsNotEmpty()
   @Min(0)
+  @Max(10_000_000)
   odometer: number;
 
   @ApiProperty({
@@ -84,7 +94,7 @@ export class CreateCarDetailDto {
   mechanicalCondition: MechanicalCondition;
 
   @ApiPropertyOptional({
-    description: 'تفاصيل القطع المستعملة أو المستبدلة)',
+    description: 'تفاصيل القطع المستعملة أو المستبدلة',
     example: 'تم تغيير المحرك والجير في 2023، الإطارات جديدة',
   })
   @IsOptional()
@@ -128,9 +138,11 @@ export class CreateCarDetailDto {
   @IsOptional()
   street?: string;
 
-  @ApiPropertyOptional({ example: 'بجانب جامع النور', description: 'نقطة دلالية' })
+  @ApiPropertyOptional({
+    example: 'بجانب جامع النور',
+    description: 'نقطة دلالية',
+  })
   @IsString()
   @IsOptional()
   landmark?: string;
 }
-

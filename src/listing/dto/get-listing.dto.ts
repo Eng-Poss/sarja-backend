@@ -15,6 +15,7 @@ import {
   IsOptional,
   IsInt,
   Min,
+  Max,
   IsUUID,
   IsEnum,
   IsNumber,
@@ -43,6 +44,7 @@ export class GetListingsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit = 10;
 
   @ApiPropertyOptional({
@@ -85,7 +87,10 @@ export class GetListingsDto {
     description: 'Filter by Currency (Dollar or lira)',
   })
   @IsOptional()
-  @Transform(({ value, obj }) => normalizeCurrencyInput(value, obj?.Currency))
+  @Transform(
+    ({ value, obj }: { value: unknown; obj: Record<string, unknown> }) =>
+      normalizeCurrencyInput(value, obj?.Currency),
+  )
   @IsEnum(Currency, { message: 'Currency must be either Dollar or lira' })
   currency?: Currency;
 

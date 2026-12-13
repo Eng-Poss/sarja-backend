@@ -52,7 +52,7 @@ export class UpdateDistrictDto {
   @IsString()
   @IsOptional()
   name?: string;
-  
+
   @ApiPropertyOptional()
   @IsInt()
   @IsOptional()

@@ -1,50 +1,75 @@
-import { Injectable } from '@nestjs/common';
-import { createClient } from '@supabase/supabase-js';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
-import { extname } from 'path';
+import { validateImageBuffer } from 'src/common/utils/image-validation.util';
 
 @Injectable()
 export class SupabaseStorageService {
-  private supabase;
+  private supabase: SupabaseClient | null = null;
 
-  constructor() {
-    this.supabase = createClient(
-      process.env.SUPABASE_URL!,
-      process.env.SUPABASE_KEY!,
-    );
+  constructor(private readonly config: ConfigService) {}
+
+  private getClient(): { client: SupabaseClient; bucket: string } {
+    const url = this.config.get<string>('SUPABASE_URL');
+    const key = this.config.get<string>('SUPABASE_KEY');
+    const bucket = this.config.get<string>('SUPABASE_BUCKET');
+
+    if (!url || !key || !bucket) {
+      throw new InternalServerErrorException(
+        'Storage configuration is missing',
+      );
+    }
+
+    if (!this.supabase) {
+      this.supabase = createClient(url, key);
+    }
+
+    return { client: this.supabase, bucket };
   }
 
-  async uploadImage(file: Express.Multer.File) {
-    const filename = `${randomUUID()}${extname(file.originalname)}`;
+  async uploadImage(file: Express.Multer.File): Promise<string> {
+    const validated = validateImageBuffer(file);
+    const { client, bucket } = this.getClient();
+    const filename = `${randomUUID()}.${validated.extension}`;
 
-    const { error } = await this.supabase.storage
-      .from(process.env.SUPABASE_BUCKET!)
+    const { error } = await client.storage
+      .from(bucket)
       .upload(filename, file.buffer, {
-        contentType: file.mimetype,
+        contentType: validated.mimeType,
       });
 
     if (error) {
       throw error;
     }
 
-    const { data } = this.supabase.storage
-      .from(process.env.SUPABASE_BUCKET!)
-      .getPublicUrl(filename);
-
+    const { data } = client.storage.from(bucket).getPublicUrl(filename);
     return data.publicUrl;
   }
 
-  async deleteImage(imageUrl: string) {
-    const filename = imageUrl.split('/').pop();
-
+  async deleteImage(imageUrl: string): Promise<void> {
+    const filename = this.extractObjectPath(imageUrl);
     if (!filename) return;
 
-    const { error } = await this.supabase.storage
-      .from(process.env.SUPABASE_BUCKET!)
-      .remove([filename]);
+    const { client, bucket } = this.getClient();
+    const { error } = await client.storage.from(bucket).remove([filename]);
 
     if (error) {
       throw error;
+    }
+  }
+
+  private extractObjectPath(imageUrl: string): string | null {
+    if (!imageUrl) return null;
+    try {
+      const parsed = new URL(imageUrl);
+      const segments = parsed.pathname.split('/').filter(Boolean);
+      const last = segments[segments.length - 1];
+      return last ? decodeURIComponent(last) : null;
+    } catch {
+      const cleaned = imageUrl.split('?')[0];
+      const last = cleaned.split('/').pop();
+      return last || null;
     }
   }
 }

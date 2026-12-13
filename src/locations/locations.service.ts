@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
-  CreateGovernorateDto,
-  UpdateGovernorateDto,
   CreateDistrictDto,
-  UpdateDistrictDto,
+  CreateGovernorateDto,
   CreateVillageDto,
+  UpdateDistrictDto,
+  UpdateGovernorateDto,
   UpdateVillageDto,
 } from './create-location.dto';
 import {
@@ -13,9 +13,11 @@ import {
   GetLocationsQueryDto,
 } from './get-locations-query.dto';
 
+const MAX_UNPAGINATED_LOCATIONS = 1000;
+
 @Injectable()
 export class LocationsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   private buildPaginationMeta(total: number, page: number, limit: number) {
     return {
@@ -28,15 +30,19 @@ export class LocationsService {
 
   private async paginateLocationQuery<T>(
     query: GetLocationsQueryDto,
-    fetchFn: (pagination?: { skip: number; take: number }) => Promise<T[]>,
+    fetchFn: (pagination: { skip?: number; take: number }) => Promise<T[]>,
     countFn: () => Promise<number>,
   ) {
     const returnAll = query.all === 'true';
-    const page = Number(query.page) || 1;
+    const page = Math.max(Number(query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
 
     const [items, total] = await Promise.all([
-      fetchFn(returnAll ? undefined : { skip: (page - 1) * limit, take: limit }),
+      fetchFn(
+        returnAll
+          ? { take: MAX_UNPAGINATED_LOCATIONS }
+          : { skip: (page - 1) * limit, take: limit },
+      ),
       countFn(),
     ]);
 
@@ -47,9 +53,6 @@ export class LocationsService {
     return { items, pagination };
   }
 
-  // ==========================
-  // Governorate (المحافظة) CRUD
-  // ==========================
   createGovernorate(dto: CreateGovernorateDto) {
     return this.prisma.governorate.create({ data: dto });
   }
@@ -76,7 +79,8 @@ export class LocationsService {
 
   async findOneGovernorate(id: number) {
     const gov = await this.prisma.governorate.findUnique({ where: { id } });
-    if (!gov) throw new NotFoundException(`Governorate with ID ${id} not found`);
+    if (!gov)
+      throw new NotFoundException(`Governorate with ID ${id} not found`);
     return gov;
   }
 
@@ -90,9 +94,6 @@ export class LocationsService {
     return this.prisma.governorate.delete({ where: { id } });
   }
 
-  // ==========================
-  // District (المنطقة) CRUD
-  // ==========================
   createDistrict(dto: CreateDistrictDto) {
     return this.prisma.district.create({ data: dto });
   }
@@ -122,33 +123,36 @@ export class LocationsService {
     return { data: { districts, pagination } };
   }
 
-  async findOneDistrict(id: number) {
+  async findOneDistrict(id: number, governorateId?: number) {
     const dist = await this.prisma.district.findUnique({ where: { id } });
-    if (!dist) throw new NotFoundException(`District with ID ${id} not found`);
+    if (
+      !dist ||
+      (governorateId !== undefined && dist.governorateId !== governorateId)
+    ) {
+      throw new NotFoundException(`District with ID ${id} not found`);
+    }
     return dist;
   }
 
-  async updateDistrict(id: number, dto: UpdateDistrictDto) {
-    await this.findOneDistrict(id);
+  async updateDistrict(
+    id: number,
+    dto: UpdateDistrictDto,
+    governorateId?: number,
+  ) {
+    await this.findOneDistrict(id, governorateId);
     return this.prisma.district.update({ where: { id }, data: dto });
   }
 
-  async removeDistrict(id: number) {
-    await this.findOneDistrict(id);
+  async removeDistrict(id: number, governorateId?: number) {
+    await this.findOneDistrict(id, governorateId);
     return this.prisma.district.delete({ where: { id } });
   }
 
-  // ==========================
-  // Village (القرية/الحي) CRUD
-  // ==========================
   createVillage(dto: CreateVillageDto) {
     return this.prisma.village.create({ data: dto });
   }
 
-  async findAllVillages(
-    districtId?: number,
-    query: GetLocationsQueryDto = {},
-  ) {
+  async findAllVillages(districtId?: number, query: GetLocationsQueryDto = {}) {
     const where = {
       ...(districtId !== undefined && { districtId }),
       ...(query.search && {
@@ -170,19 +174,24 @@ export class LocationsService {
     return { data: { villages, pagination } };
   }
 
-  async findOneVillage(id: number) {
+  async findOneVillage(id: number, districtId?: number) {
     const village = await this.prisma.village.findUnique({ where: { id } });
-    if (!village) throw new NotFoundException(`Village with ID ${id} not found`);
+    if (
+      !village ||
+      (districtId !== undefined && village.districtId !== districtId)
+    ) {
+      throw new NotFoundException(`Village with ID ${id} not found`);
+    }
     return village;
   }
 
-  async updateVillage(id: number, dto: UpdateVillageDto) {
-    await this.findOneVillage(id);
+  async updateVillage(id: number, dto: UpdateVillageDto, districtId?: number) {
+    await this.findOneVillage(id, districtId);
     return this.prisma.village.update({ where: { id }, data: dto });
   }
 
-  async removeVillage(id: number) {
-    await this.findOneVillage(id);
+  async removeVillage(id: number, districtId?: number) {
+    await this.findOneVillage(id, districtId);
     return this.prisma.village.delete({ where: { id } });
   }
 }

@@ -1,13 +1,17 @@
-import { memoryStorage } from 'multer';
 import { BadRequestException } from '@nestjs/common';
+import { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
+import { memoryStorage } from 'multer';
+import { isAllowedImageMimeType } from 'src/common/utils/image-validation.util';
 
-export const multerConfig = {
+export const multerConfig: MulterOptions = {
   storage: memoryStorage(),
 
-  fileFilter: (_, file, callback) => {
-    if (!file.mimetype.startsWith('image/')) {
+  fileFilter: (_req, file, callback) => {
+    if (!isAllowedImageMimeType(file.mimetype)) {
       return callback(
-        new BadRequestException('Only images are allowed'),
+        new BadRequestException(
+          'Only JPEG, PNG, WEBP, and GIF images are allowed',
+        ),
         false,
       );
     }
@@ -17,5 +21,6 @@ export const multerConfig = {
 
   limits: {
     fileSize: 5 * 1024 * 1024,
+    files: 20,
   },
 };
