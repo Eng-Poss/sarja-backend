@@ -139,7 +139,7 @@ model Review {
   listing   Listing      @relation(fields: [listingId], references: [id])
   user      User         @relation(fields: [userId], references: [id])
 
-  @@unique([listingId, userId])
+ 
   @@index([listingId])
   @@index([userId])
   @@map("reviews")

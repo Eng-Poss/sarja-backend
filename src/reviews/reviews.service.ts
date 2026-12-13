@@ -201,36 +201,5 @@ export class ReviewsService {
       });
     }
 
-    try {
-      const review = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.review.create({
-          data: {
-            listingId: dto.listingId,
-            userId: dto.userId,
-            rating: dto.rating,
-            comment: dto.comment,
-            status: ReviewStatus.approved,
-          },
-        });
-        await this.updateListingRating(dto.listingId, tx);
-        return created;
-      });
-
-      return {
-        message: 'Review added successfully by admin',
-        data: { review },
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new BadRequestException({
-          code: ErrorCode.REVIEW_ALREADY_EXISTS,
-          message: 'This user has already reviewed this listing',
-        });
-      }
-      throw error;
-    }
   }
 }
