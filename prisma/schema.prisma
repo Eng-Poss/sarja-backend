@@ -426,6 +426,8 @@ model FuelTransaction {
   fuelType     FuelTransactionType
   liters       Decimal             @db.Decimal(10, 2)
   pointsEarned Int
+  giftLiters   Decimal  @default(0) @db.Decimal(10, 2)  // ✅ جديد
+  giftPoints   Int      @default(0)                      // ✅ جديد
   qrCodeData   String              @unique @map("qr_code_data")
   signature    String
   status       TransactionStatus   @default(pending)

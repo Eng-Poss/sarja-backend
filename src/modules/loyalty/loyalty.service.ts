@@ -52,6 +52,11 @@ const MAX_LITERS_PER_DAY_PER_WORKER = 5000;
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
+// ✅ حساب لتر الهدية: كل 100 لتر = 2 لتر هدية
+function calculateGiftLiters(liters: number): number {
+  return Math.floor(liters / 100) * 2;
+}
+
 @Injectable()
 export class LoyaltyService {
   private readonly logger = new Logger(LoyaltyService.name);
@@ -158,7 +163,9 @@ export class LoyaltyService {
           signature: qr.signature,
           fuelType: qr.fuelType,
           liters: qr.liters,
-          pointsEarned: calcPoints(qr.fuelType, qr.liters), // تُثبَّت لحظة البلاغ
+          pointsEarned: calcPoints(qr.fuelType, qr.liters),
+          giftLiters: calculateGiftLiters(Number(qr.liters)),
+          giftPoints: calculateGiftLiters(Number(qr.liters)) * 10,
           generatedAt: genAt,
           expiresAt: new Date((qr.generatedAt + FUEL_QR_TTL) * 1000),
           outletId: w.outletId,
@@ -468,27 +475,27 @@ export class LoyaltyService {
       });
       if (burn.count === 0) throw new ConflictException('QR already claimed');
 
-      // 3. تحديث الرصيد
-      const bal = await db.pointsBalance.update({
-        where: { userId: customerId },
-        data: {
-          balance: { increment: tx.pointsEarned },
-          totalEarned: { increment: tx.pointsEarned },
-        },
-      });
+// تحديث الرصيد (النقاط الأساسية + نقاط الهدية)
+const totalPoints = tx.pointsEarned + tx.giftPoints;
+const bal = await db.pointsBalance.update({
+  where: { userId: customerId },
+  data: {
+    balance: { increment: totalPoints },
+    totalEarned: { increment: totalPoints },
+  },
+});
 
-      // 4. تسجيل المعاملة
-      await db.pointTransaction.create({
-        data: {
-          balanceId: bal.id,
-          type: PointTransactionType.earned,
-          points: tx.pointsEarned,
-          description: `تعبئة ${Number(tx.liters)} لتر`,
-          referenceId: tx.id,
-          referenceType: 'fuel_transaction',
-        },
-      });
-
+  // تسجيل المعاملة
+  await db.pointTransaction.create({
+    data: {
+    balanceId: bal.id,
+    type: PointTransactionType.earned,
+    points: totalPoints,
+    description: `تعبئة ${Number(tx.liters)} لتر + ${Number(tx.giftLiters)} لتر هدية`,
+    referenceId: tx.id,
+    referenceType: 'fuel_transaction',
+  },
+});
       return { status: 'claimed' as const, points: tx.pointsEarned };
     });
   }
