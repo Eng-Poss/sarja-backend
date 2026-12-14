@@ -37,7 +37,8 @@ const FUTURE_SKEW = 300;
 const MAX_LITERS_PER_QR = 200;
 
 // حدود منع الغش (عدّلها حسب الواقع)
-const MAX_CLAIMS_PER_DAY = 2;
+// const MAX_CLAIMS_PER_DAY = 2;
+const MAX_CLAIMS_PER_DAY = 100; // مؤقتاً للاختبار
 const MAX_REDEMPTIONS_PER_DAY = 5;
 // حدود البنزين
 const MAX_LITERS_GASOLINE_PER_DAY = 50;
