@@ -73,7 +73,7 @@ export const deriveRedeemKey = (
 ) => hmacHex(`redeem-key|${userId}|${tokenVersion}`, master);
 
 // معادلة مؤقتة: 1 نقطة لكل لتر. عدّلها هنا فقط عندما تتحدد المعادلة
-const RATE_MILLI: Record<Fuel, number> = { gasoline: 1000, diesel: 1000 };
+const RATE_MILLI: Record<Fuel, number> = { gasoline: 10000, diesel: 10000 };
 
 export function calcPoints(fuel: Fuel, liters: string) {
   const centi = Math.round(Number(liters) * 100); // أعداد صحيحة لتفادي أخطاء الكسور
