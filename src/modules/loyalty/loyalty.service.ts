@@ -476,8 +476,10 @@ export class LoyaltyService {
       });
       if (burn.count === 0) throw new ConflictException('QR already claimed');
 
-// تحديث الرصيد (النقاط الأساسية + نقاط الهدية)
-const totalPoints = tx.pointsEarned + tx.giftPoints;
+// حساب الهدايا ديناميكياً (كل 100 لتر = 2 لتر هدية = 20 نقطة)
+const giftLiters = Math.floor(Number(tx.liters) / 100) * 2;
+const giftPoints = giftLiters * 10;
+const totalPoints = tx.pointsEarned + giftPoints;
 const bal = await db.pointsBalance.update({
   where: { userId: customerId },
   data: {
@@ -497,7 +499,12 @@ const bal = await db.pointsBalance.update({
     referenceType: 'fuel_transaction',
   },
 });
-      return { status: 'claimed' as const, points: tx.pointsEarned };
+    return { 
+      status: 'claimed' as const, 
+      points: totalPoints,  // بدلاً من tx.pointsEarned
+      giftPoints: giftPoints,
+      giftLiters: giftLiters
+    };
     });
   }
 
