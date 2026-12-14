@@ -30,30 +30,37 @@ import {
   parseRedeemQr,
   verifyHmac,
 } from '../dto/qr.util';
+const FUEL_QR_TTL = 1 * 3600;           // صلاحية QR الوقود: ساعة واحدة فقط (كافية للوصول للكازية)
+const REDEEM_QR_TTL = 5 * 60;          // صلاحية QR الاستبدال: 30 دقيقة (وقت كافٍ للعامل دون خطر لقطة الشاشة)
+const FUTURE_SKEW = 300;                // هامش تفاوت الوقت: 5 دقائق (لتعويض فرق توقيت هواتف الزبائن)
+const MAX_LITERS_PER_QR = 200;          // أقصى كمية في التعبئة الواحدة (كافي لشاحنة متوسطة أو تعبئة سيارتين)
 
-const FUEL_QR_TTL = 1 * 86400;
-// const REDEEM_QR_TTL = 15 * 60;
-const REDEEM_QR_TTL = 30 * 60; // 30 دقيقة بدلاً من 15
-const FUTURE_SKEW = 300;
-const MAX_LITERS_PER_QR = 200;
+// ==========================================
+//  حدود منع الغش 
+// ==========================================
 
-// حدود منع الغش (عدّلها حسب الواقع)
-// const MAX_CLAIMS_PER_DAY = 2;
-const MAX_CLAIMS_PER_DAY = 100; // مؤقتاً للاختبار
-const MAX_REDEMPTIONS_PER_DAY = 100;
-// حدود البنزين
-const MAX_LITERS_GASOLINE_PER_DAY = 1000;
-const MAX_POINTS_GASOLINE_PER_DAY = 10000;
+// 1. حدود الزبون اليومية
+const MAX_CLAIMS_PER_DAY = 5;           // أقصى 5 عمليات تعبئة يومياً (كافي لسيارة العائلة + سيارة عمل)
+const MAX_REDEMPTIONS_PER_DAY = 3;      // أقصى 3 عمليات استبدال يومياً (يمنع استنزاف المكافآت بشكل آلي)
 
-// حدود الديزل (أعلى لأن الشاحنات تحتاج أكثر)
-const MAX_LITERS_DIESEL_PER_DAY = 2000;
-const MAX_POINTS_DIESEL_PER_DAY = 20000;
-const MAX_QR_PER_HOUR_PER_WORKER = 100;
-const MAX_LITERS_PER_DAY_PER_WORKER = 5000;
+// 2. حدود البنزين (للسيارات الخاصة والنقل الخفيف)
+// متوسط خزان السيارة 40-60 لتر. 200 لتر تعني تعبئة 3-4 سيارات يومياً، وهو حد سخٍي لكن آمن.
+const MAX_LITERS_GASOLINE_PER_DAY = 200;      
+const MAX_POINTS_GASOLINE_PER_DAY = 2000;     // (200 لتر × 10 نقاط)
+
+// 3. حدود الديزل (للشاحنات، المولدات، والنقل التجاري)
+// الشاحنات والمولدات تستهلك أكثر، 300 لتر حد منطقي يمنع التلاعب الضخم.
+const MAX_LITERS_DIESEL_PER_DAY = 300;        
+const MAX_POINTS_DIESEL_PER_DAY = 3000;       // (300 لتر × 10 نقاط)
+
+// 4. حدود العامل (لمنع التلاعب من داخل الكازية)
+// العامل النشيط يمكنه خدمة سيارة كل 2-3 دقائق (حوالي 20-30 سيارة بالساعة). 40 حد آمن.
+const MAX_QR_PER_HOUR_PER_WORKER = 40;        
+// العامل في وردة عمل كاملة (10 ساعات) قد يخدم 200-300 سيارة. 5000 لتر حد منطقي جداً.
+const MAX_LITERS_PER_DAY_PER_WORKER = 5000;   
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
-
 // ✅ حساب لتر الهدية: كل 100 لتر = 2 لتر هدية
 function calculateGiftLiters(liters: number): number {
   return Math.floor(liters / 100) * 2;
