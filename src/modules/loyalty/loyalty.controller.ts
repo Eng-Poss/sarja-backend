@@ -30,7 +30,7 @@ import { UpdateWorkerDto } from '../dto/update-worker.dto';
 
 const SIG = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
 const UUID_EX = '7b2f5e9a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
-const FUEL_QR = `v1 | qrId | workerId | fuelType | liters | timestamp | signature`;
+const FUEL_QR = `v1|qrId|workerId|gasoline|150.00|timestamp|signature`;
 const REDEEM_QR = `v1 | redeemId | userId | rewardId | timestamp | signature`;
 const REWARD_ID = 'c9d8e7f6-aaaa-4bbb-8ccc-ddddeeeeffff';
 const REDEMPTION_ID = 'a1b2c3d4-1111-4222-8333-444455556666';
@@ -109,7 +109,14 @@ export class LoyaltyController {
   })
   @ApiResponse({
     status: 201,
-    schema: { example: { status: 'claimed', points: 12 } },
+    schema: { 
+      example: { 
+        status: 'claimed', 
+        points: 1520, 
+        giftPoints: 20, 
+        giftLiters: 2 
+      } 
+    },
   })
   @ApiResponse({
     status: 400,
