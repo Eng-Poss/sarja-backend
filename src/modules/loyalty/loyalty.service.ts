@@ -39,14 +39,14 @@ const MAX_LITERS_PER_QR = 200;
 // حدود منع الغش (عدّلها حسب الواقع)
 // const MAX_CLAIMS_PER_DAY = 2;
 const MAX_CLAIMS_PER_DAY = 100; // مؤقتاً للاختبار
-const MAX_REDEMPTIONS_PER_DAY = 5;
+const MAX_REDEMPTIONS_PER_DAY = 100;
 // حدود البنزين
-const MAX_LITERS_GASOLINE_PER_DAY = 50;
-const MAX_POINTS_GASOLINE_PER_DAY = 30;
+const MAX_LITERS_GASOLINE_PER_DAY = 1000;
+const MAX_POINTS_GASOLINE_PER_DAY = 10000;
 
 // حدود الديزل (أعلى لأن الشاحنات تحتاج أكثر)
-const MAX_LITERS_DIESEL_PER_DAY = 200;
-const MAX_POINTS_DIESEL_PER_DAY = 120;
+const MAX_LITERS_DIESEL_PER_DAY = 2000;
+const MAX_POINTS_DIESEL_PER_DAY = 20000;
 const MAX_QR_PER_HOUR_PER_WORKER = 100;
 const MAX_LITERS_PER_DAY_PER_WORKER = 5000;
 
