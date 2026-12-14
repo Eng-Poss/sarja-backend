@@ -32,7 +32,8 @@ import {
 } from '../dto/qr.util';
 
 const FUEL_QR_TTL = 1 * 86400;
-const REDEEM_QR_TTL = 15 * 60;
+// const REDEEM_QR_TTL = 15 * 60;
+const REDEEM_QR_TTL = 30 * 60; // 30 دقيقة بدلاً من 15
 const FUTURE_SKEW = 300;
 const MAX_LITERS_PER_QR = 200;
 
