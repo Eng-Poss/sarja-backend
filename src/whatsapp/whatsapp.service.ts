@@ -19,6 +19,7 @@ export class WhatsappService {
   ) {}
 
   async sendMessage(phone: string, message: string): Promise<unknown> {
+    // 1. وضع التطوير (Dev Mode)
     if (this.config.get<string>('WHATSAPP_ENABLED') !== 'true') {
       const isDev = this.config.get<string>('NODE_ENV') !== 'production';
       this.logger.warn(
@@ -31,6 +32,7 @@ export class WhatsappService {
       };
     }
 
+    // 2. تنسيق رقم الهاتف (نفس المنطق القديم الممتاز)
     let formattedPhone = phone
       .replace(/\s+/g, '')
       .replace(/-/g, '')
@@ -42,7 +44,7 @@ export class WhatsappService {
       formattedPhone.startsWith('9639') &&
       formattedPhone.length === 12
     ) {
-      // Already in international format
+      // التنسيق الدولي صحيح بالفعل
     } else if (formattedPhone.startsWith('9') && formattedPhone.length === 9) {
       formattedPhone = '963' + formattedPhone;
     } else {
@@ -53,27 +55,36 @@ export class WhatsappService {
       });
     }
 
-    const apiUrl = this.config.get<string>('BAYAN_API_URL') || '';
-    if (!apiUrl) {
-      this.logger.error('BAYAN_API_URL is not defined in the configuration');
+    // 3. إعدادات الـ API الجديد
+    const apiUrl = this.config.get<string>('WHATSAPP_API_URL') || 'https://wa.moonesmezher.com/v1/messages';
+    const apiKey = this.config.get<string>('WHATSAPP_API_KEY');
+
+    if (!apiKey) {
+      this.logger.error('WHATSAPP_API_KEY is not defined in the configuration');
       throw new InternalServerErrorException({
-        code: 'MISSING_API_URL',
-        message: 'API URL is missing in the configuration',
+        code: 'MISSING_API_KEY',
+        message: 'مفتاح API غير موجود في الإعدادات',
       });
     }
-    const apiKey = this.config.get<string>('BAYAN_API_KEY');
 
+    // 4. إرسال الطلب (POST مع JSON Body و Headers الجديدة)
     try {
       const response = await firstValueFrom(
-        this.http.get<unknown>(apiUrl, {
-          timeout: 10_000,
-          params: {
-            api_key: apiKey,
-            type: 'text',
-            phone: formattedPhone,
-            message,
+        this.http.post(
+          apiUrl,
+          {
+            to: formattedPhone,
+            text: message,
           },
-        }),
+          {
+            headers: {
+              'Authorization': `Bearer ${apiKey}`,
+              'Idempotency-Key': `msg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, // لمنع الإرسال المكرر
+              'Content-Type': 'application/json',
+            },
+            timeout: 10_000,
+          }
+        )
       );
 
       this.logger.log(`WhatsApp sent successfully to ${formattedPhone}`);
